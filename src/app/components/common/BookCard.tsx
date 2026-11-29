@@ -3,10 +3,11 @@
 //
 // Hover animations are plain CSS, injected once into <head> by this file:
 //  - card lifts 4px
-//  - cover image scales down
-//  - the 4 action icons fade in from the right
-//  - cover shadow grows
+//  - cover image zooms in slightly
+//  - wishlist / compare icons slide in from the right
+//  - quick view + qty stepper + add to cart rise from the bottom over a scrim
 
+import { useState } from "react";
 import { Link } from "@/lib/navigation";
 import { Eye, Heart, Shuffle, Minus, Plus, ShoppingCart } from "lucide-react";
 import { BookCover } from "./BookCover";
@@ -20,25 +21,20 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "../ui/utils";
 import type { Book } from "../../../types";
-import { useState } from "react";
 
-
+const MAX_QTY = 10;
 
 const BOOK_CARD_CSS = `
 /* Card lift */
-.book-card {
-  transition: transform 2.4s ease;
-}
-.book-card:hover {
-  transform: translateY(-4px);
-}
+.book-card { transition: transform 0.3s ease; }
+.book-card:hover { transform: translateY(-4px); }
 
-/* Cover frame */
+/* Cover frame (spine highlight + shadow that grows on hover) */
 .book-card .book-card__cover {
   box-shadow:
     inset 4px 0 6px -4px rgb(0 0 0 / 0.35),
     0 0 0 1px rgb(0 0 0 / 0.1);
-  transition: box-shadow 0.4s ease;
+  transition: box-shadow 0.3s ease;
 }
 .book-card:hover .book-card__cover {
   box-shadow:
@@ -47,68 +43,87 @@ const BOOK_CARD_CSS = `
     0 0 0 1px rgb(0 0 0 / 0.1);
 }
 
-/* Cover image scales DOWN on hover */
+/* Cover image: gentle zoom */
 .book-card .book-card__img {
   display: block;
   width: 100%;
   height: 100%;
   transform: scale(1);
   transform-origin: center;
-  transition: transform 2.5s ease;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.book-card:hover .book-card__img {
-  transform: scale(1.30);
-}
+.book-card:hover .book-card__img { transform: scale(1.05); }
 
-/* Action icons: fade in + slide from the right on hover */
-.book-card .book-card__actions {
+/* Bottom scrim so the pills stay readable on any cover */
+.book-card .book-card__scrim {
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease;
 }
+.book-card:hover .book-card__scrim,
+.book-card:focus-within .book-card__scrim { opacity: 1; }
+
+/* Icon buttons: slide in from the right */
+.book-card .book-card__actions { pointer-events: none; }
 .book-card:hover .book-card__actions,
-.book-card:focus-within .book-card__actions {
-  pointer-events: auto;
-}
+.book-card:focus-within .book-card__actions { pointer-events: auto; }
 
 .book-card .book-card__icon-btn {
   opacity: 0;
-  transform: translateX(12px);
-  transition:
-    opacity 0.4s ease,
-    transform 0.4s ease,
-    box-shadow 0.2s ease;
+  transform: translateX(10px);
+  transition: opacity 0.25s ease, transform 0.25s ease, background-color 0.2s ease, color 0.2s ease;
 }
 .book-card:hover .book-card__icon-btn,
 .book-card:focus-within .book-card__icon-btn {
   opacity: 1;
   transform: translateX(0);
 }
+.book-card:hover .book-card__actions > :nth-child(2) .book-card__icon-btn { transition-delay: 50ms; }
+.book-card:hover .book-card__icon-btn:hover { transform: scale(1.08); transition-delay: 0ms; }
+.book-card:hover .book-card__icon-btn:active { transform: scale(0.95); }
 
-/* small stagger, only while revealing */
-.book-card:hover .book-card__actions > :nth-child(1) .book-card__icon-btn { transition-delay: 0ms; }
-.book-card:hover .book-card__actions > :nth-child(2) .book-card__icon-btn { transition-delay: 60ms; }
-.book-card:hover .book-card__actions > :nth-child(3) .book-card__icon-btn { transition-delay: 120ms; }
-.book-card:hover .book-card__actions > :nth-child(4) .book-card__icon-btn { transition-delay: 180ms; }
-
-/* each button's own hover / press feedback */
-.book-card:hover .book-card__icon-btn:hover {
-  transform: scale(1.1);
-  // box-shadow: 0 4px 8px -2px rgb(0 0 0 / 0.25);
-  transition-delay: 0ms;
-  border: none;
+/* CTA group: rises from the bottom */
+.book-card .book-card__cta {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
-.book-card:hover .book-card__icon-btn:active {
-  transform: scale(0.95);
+.book-card:hover .book-card__cta,
+.book-card:focus-within .book-card__cta {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
-/* Touch screens: icons always visible */
+/* Label <-> icon swap used by Quick view and Add to cart */
+.book-card__swap { position: relative; overflow: hidden; }
+.book-card__swap-label,
+.book-card__swap-icon { transition: opacity 0.25s ease, transform 0.25s ease; }
+.book-card__swap-label { display: block; transform: translateY(0); }
+.book-card__swap-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  transform: translate(-50%, 100%);
+}
+.book-card__swap:hover .book-card__swap-label,
+.book-card__swap:focus-visible .book-card__swap-label { opacity: 0; transform: translateY(-100%); }
+.book-card__swap:hover .book-card__swap-icon,
+.book-card__swap:focus-visible .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
+
+/* Touch screens: no hover, so everything is visible and icon-only */
 @media (hover: none) {
-  .book-card .book-card__icon-btn {
-    opacity: 1;
-    transform: none;
-  }
-  .book-card .book-card__actions {
-    pointer-events: auto;
-  }
+  .book-card .book-card__scrim,
+  .book-card .book-card__icon-btn,
+  .book-card .book-card__cta { opacity: 1; transform: none; }
+  .book-card .book-card__actions,
+  .book-card .book-card__cta { pointer-events: auto; }
+  .book-card__swap-label { opacity: 0; transform: translateY(-100%); }
+  .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
+  /* Full cards already have a big Add to cart button underneath */
+  .book-card--full .book-card__add-pill { display: none; }
 }
 
 /* Reduced motion */
@@ -116,144 +131,14 @@ const BOOK_CARD_CSS = `
   .book-card,
   .book-card .book-card__cover,
   .book-card .book-card__img,
-  .book-card .book-card__icon-btn {
-    transition: none !important;
-  }
+  .book-card .book-card__scrim,
+  .book-card .book-card__icon-btn,
+  .book-card .book-card__cta,
+  .book-card__swap-label,
+  .book-card__swap-icon { transition: none !important; }
   .book-card:hover { transform: none; }
   .book-card:hover .book-card__img { transform: none; }
 }
-
-   .book-card__actions {
-     opacity: 0;
-     transition: opacity 2.2s ease;
-   }
-
-   .book-card__cta {
-     opacity: 0;
-     pointer-events: none;
-     transform: translateY(32px);
-     transition:
-       opacity 0.4s ease,
-       transform 0.4s ease;
-   }
-
-   .book-card:hover .book-card__actions,
-   .book-card:focus-within .book-card__actions { opacity: 1; }
-
-   .book-card:hover .book-card__cta,
-   .book-card:focus-within .book-card__cta {
-     opacity: 1;
-     pointer-events: auto;
-     transform: translateY(0);
-   }
-
-   .book-card__quick-view {
-     overflow: hidden;
-   }
-
-   .book-card__quick-view-label,
-   .book-card__quick-view-icon {
-     transition:
-       opacity 1.5s ease,
-       transform 1.5s ease;
-   }
-
-   .book-card__quick-view-label {
-     transform: translateY(0);
-   }
-
-   .book-card__quick-view-icon {
-     position: absolute;
-     top: 50%;
-     left: 50%;
-     opacity: 0;
-     transform: translate(-50%, 100%);
-   }
-
-   .book-card__quick-view:hover .book-card__quick-view-label,
-   .book-card__quick-view:focus-visible .book-card__quick-view-label {
-     opacity: 0;
-     transform: translateY(-100%);
-   }
-
-   .book-card__quick-view:hover .book-card__quick-view-icon,
-   .book-card__quick-view:focus-visible .book-card__quick-view-icon {
-     opacity: 1;
-     transform: translate(-50%, -50%);
-   }
-  
-
-     .book-card__add-to-cart {
-       position: relative;
-       overflow: hidden;
-   }
-
-     .book-card__add-to-cart-label,
-     .book-card__add-to-cart-icon {
-       transition:
-         opacity 2.5s ease,
-         transform 2.5s ease;
-   }
-
-     .book-card__add-to-cart-label {
-       transform: translateY(0);
-     }
-
-     .book-card__add-to-cart-icon {
-       position: absolute;
-       top: 50%;
-       left: 50%;
-       opacity: 0;
-       transform: translate(-50%, 100%);
-     }
-
-     .book-card__add-to-cart:hover .book-card__add-to-cart-label,
-     .book-card__add-to-cart:focus-visible .book-card__add-to-cart-label {
-       opacity: 0;
-       transform: translateY(-100%);
-     }
-
-     .book-card__add-to-cart:hover .book-card__add-to-cart-icon,
-     .book-card__add-to-cart:focus-visible .book-card__add-to-cart-icon {
-       opacity: 1;
-       transform: translate(-50%, -50%);
-     }
-
-     @media (hover: none) {
-       .book-card__actions,
-       .book-card__cta {
-         opacity: 1;
-         pointer-events: auto;
-         transform: none;
-       }
-
-       .book-card__add-to-cart-label {
-         opacity: 0;
-         transform: translateY(-100%);
-       }
-
-       .book-card__add-to-cart-icon {
-         opacity: 1;
-         transform: translate(-50%, -50%);
-       }
-     }
-
-     @media (prefers-reduced-motion: reduce) {
-     .book-card__cta {
-         transition: none;
-       }
-
-     .book-card__quick-view-label,
-     .book-card__quick-view-icon {
-         transition: none;
-       }
-
-       .book-card__add-to-cart-label,
-       .book-card__add-to-cart-icon {
-         transition: none;
-       }
-     }
-
 `;
 
 // Inject once (and refresh on hot reload) so no separate CSS file is needed.
@@ -287,24 +172,36 @@ export function BookCard({
   const { addToCart, toggleWishlist, inWishlist, toggleCompare, inCompare } = useStore();
   const { authorById } = useCatalog();
   const quickView = useQuickView();
+  const [qty, setQty] = useState(1);
 
   const authorName = book.authorIds.map((id) => authorById(id)?.name).filter(Boolean).join(", ");
-  const defaultVariant = book.variants?.[0];
-  const price = priceOverride?.price ?? book.flashSale?.price ?? defaultVariant?.flashPrice ?? book.price;
-  const oldPrice = priceOverride?.oldPrice ?? defaultVariant?.oldPrice ?? book.oldPrice;
+
+  // Use the first in-stock format so the card price matches what Add to cart adds.
+  const variants = book.variants ?? [];
+  const activeVariant = variants.find((v) => v.stock > 0) ?? variants[0];
+  const stock = activeVariant?.stock ?? book.stock;
+  const outOfStock = variants.length ? variants.every((v) => v.stock <= 0) : book.stock <= 0;
+  const addDisabled = outOfStock || disableAdd;
+  const maxQty = Math.max(1, Math.min(stock, MAX_QTY));
+  const safeQty = Math.min(qty, maxQty);
+
+  const price = priceOverride?.price ?? activeVariant?.flashPrice ?? activeVariant?.price ?? book.flashSale?.price ?? book.price;
+  const oldPrice = priceOverride?.oldPrice ?? (activeVariant ? activeVariant.oldPrice : book.oldPrice) ?? 0;
   const pct = discountPercent(price, oldPrice);
   const savingsAmt = oldPrice && pct > 0 ? oldPrice - price : 0;
   const wished = inWishlist(book.id);
   const compared = inCompare(book.id);
-  const outOfStock = book.stock <= 0;
-  const addDisabled = outOfStock || disableAdd;
 
-  // 1. Add near the top of your card component
-  const [qty, setQty] = useState(1);
+  // Discount ribbon + at most two label ribbons, so the cover never gets crowded.
+  const tags: { label: string; cls: string }[] = [];
+  if (badge) tags.push({ label: badge, cls: "bg-accent text-accent-foreground" });
+  if ((book.flashSale || activeVariant?.flashPrice) && !priceOverride) tags.push({ label: "Flash", cls: "bg-foreground text-background" });
+  if (book.isBestseller) tags.push({ label: "Bestseller", cls: "bg-accent text-accent-foreground" });
+  else if (book.isNewArrival) tags.push({ label: "New", cls: "bg-card text-foreground" });
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className={cn("book-card group flex h-full flex-col", className)}>
+      <div className={cn("book-card group flex h-full flex-col", !compact && "book-card--full", className)}>
         <div className="book-card__cover relative mb-3 aspect-[2/3] overflow-hidden rounded-[3px] bg-muted">
           <Link
             to={`/book/${book.slug}`}
@@ -316,114 +213,87 @@ export function BookCard({
             </div>
           </Link>
 
+          {/* Ribbons */}
           <div className="pointer-events-none absolute left-0 top-2 flex flex-col items-start gap-1">
             {pct > 0 && <span className="rounded-r bg-primary px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground">-{pct}%</span>}
-            {badge && <span className="rounded-r bg-accent px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent-foreground">{badge}</span>}
-            {(book.flashSale || defaultVariant?.flashPrice) && !priceOverride && <span className="rounded-r bg-foreground px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-background">Flash</span>}
-            {book.isBestseller && <span className="rounded-r bg-accent px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent-foreground">Bestseller</span>}
-            {book.isNewArrival && !book.isBestseller && <span className="rounded-r bg-card px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-foreground">New</span>}
+            {tags.slice(0, 2).map((t) => (
+              <span key={t.label} className={cn("rounded-r px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide", t.cls)}>{t.label}</span>
+            ))}
           </div>
+
           {outOfStock && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/60">
               <span className="rounded bg-foreground/85 px-3 py-1 text-xs font-medium text-background">Out of stock</span>
             </div>
           )}
 
-          {/* Action buttons: hidden until the card is hovered or focused
-              (fade handled by the injected CSS). Always shown on touch screens. */}
-          // 2. Replace your actions block with this
-          {/* Icon buttons (wishlist + compare), top-right */}
+          {/* Wishlist + compare: white chips so they stay visible on any cover */}
           <div className="book-card__actions absolute right-2 top-2 flex flex-col gap-1.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <IconBtn
-                  className="text-[#8f0a0a] font-bold"
                   label={wished ? "Remove from wishlist" : "Add to wishlist"}
                   active={wished}
                   onClick={() => toggleWishlist(book)}
                 >
-                  <Heart size={18} fill={wished ? "currentColor" : "none"} />
+                  <Heart size={17} fill={wished ? "currentColor" : "none"} />
                 </IconBtn>
               </TooltipTrigger>
-              <TooltipContent side="left">
-                {wished ? "Remove from wishlist" : "Add to wishlist"}
-              </TooltipContent>
+              <TooltipContent side="left">{wished ? "Remove from wishlist" : "Add to wishlist"}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <IconBtn label="Compare" className="text-[#8f0a0a] font-bold" active={compared} onClick={() => toggleCompare(book)}>
-                  <Shuffle size={18} />
+                <IconBtn label={compared ? "Remove from compare" : "Compare"} active={compared} onClick={() => toggleCompare(book)}>
+                  <Shuffle size={17} />
                 </IconBtn>
               </TooltipTrigger>
-              <TooltipContent side="left">Compare</TooltipContent>
+              <TooltipContent side="left">{compared ? "Remove from compare" : "Compare"}</TooltipContent>
             </Tooltip>
           </div>
 
-          {/* Pill CTA group: Quick view + qty stepper + Add to cart */}
-          <div className="book-card__cta absolute inset-x-0 bottom-3 flex flex-col items-end sm:items-center gap-1 pe-1 sm:px-1">
-            {/* Quick view */}
+          {/* Bottom scrim + CTA group */}
+          <div className="book-card__scrim pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 to-transparent" />
+          <div className="book-card__cta absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-2">
             <button
               type="button"
               aria-label="Quick view"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                quickView.open(book);
-              }}
-              className="book-card__quick-view sm:relative rounded-full bg-[#8f0a0a] p-2 md:p-0 text-sm font-semibold text-white shadow-lg
-                        transition-colors hover:bg-[#0c0101] focus-visible:outline-none
-                        focus-visible:ring-2 focus-visible:ring-white/80"
+              onClick={() => quickView.open(book)}
+              className="book-card__swap rounded-full bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-lg transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
-              <span className="book-card__quick-view-label hidden md:block md:p-3.5">Quick view</span>
-              <Eye className="book-card__quick-view-icon" size={20} />
-              <span className="book-card__quick-view-label md:hidden"><Eye className="text-white" size={18} /></span>
+              <span className="book-card__swap-label whitespace-nowrap">Quick view</span>
+              <Eye className="book-card__swap-icon" size={18} />
             </button>
 
-            {/* Qty stepper + Add to cart */}
-            {!outOfStock && (
-              <div
-                className="flex md:w-full max-w-[230px] items-center gap-1 rounded-full bg-[#8f0a0a] p-1 sm:px-2 text-white shadow-lg"
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-              >
+            {!addDisabled && (
+              <div className="book-card__add-pill flex w-full max-w-[220px] items-center gap-1 rounded-full bg-primary p-1 text-primary-foreground shadow-lg">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
-                  disabled={qty <= 1}
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="flex sm:py-2.5 h-7 w-5 items-center justify-center rounded-full transition-colors
-                            hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent"
+                  disabled={safeQty <= 1}
+                  onClick={() => setQty(Math.max(1, safeQty - 1))}
+                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Minus size={14} />
                 </button>
-
-                <span className="min-w-4 text-center text-sm font-semibold tabular-nums" aria-live="polite">
-                  {qty}
-                </span>
-
+                <span className="min-w-4 text-center text-sm font-semibold tabular-nums" aria-live="polite">{safeQty}</span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQty((q) => q + 1)}
-                  className="flex sm:py-2.5 h-7 w-5 items-center justify-center rounded-full transition-colors hover:bg-white/15"
+                  disabled={safeQty >= maxQty}
+                  onClick={() => setQty(Math.min(maxQty, safeQty + 1))}
+                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Plus size={14} />
                 </button>
-
                 <button
                   type="button"
                   aria-label="Add to cart"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    addToCart(book, qty);   // see note below
-                    setQty(1);
-                  }}
-                  className="book-card__add-to-cart flex-1 whitespace-nowrap rounded-full  sm:py-2.5 text-sm font-semibold
-                            transition-colors hover:bg-[#000000]"
+                  onClick={() => { addToCart(book, safeQty, activeVariant); setQty(1); }}
+                  className="book-card__swap h-8 flex-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 >
-                  <span className="book-card__add-to-cart-label">Add to cart</span>
-                  <ShoppingCart className="book-card__add-to-cart-icon" size={17} />
+                  <span className="book-card__swap-label whitespace-nowrap leading-8">Add to cart</span>
+                  <ShoppingCart className="book-card__swap-icon" size={17} />
                 </button>
               </div>
             )}
@@ -447,11 +317,11 @@ export function BookCard({
               <RatingStars value={book.ratingAvg} count={compact ? undefined : book.ratingCount} size={12} />
             </div>
           )}
-          <div className="mt-1.5">
+          <div className="mt-1.5 lining-nums">
             <PriceTag price={price} oldPrice={oldPrice} size={compact ? "sm" : "md"} hideDiscount />
           </div>
           {savingsAmt > 0 && (
-            <p className={cn("mt-0.5 font-medium text-accent", compact ? "text-[10px]" : "text-xs")}>
+            <p className={cn("mt-0.5 font-medium tabular-nums text-accent", compact ? "text-[10px]" : "text-xs")}>
               Save {formatTk(savingsAmt)} ({pct}% off)
             </p>
           )}
@@ -459,7 +329,12 @@ export function BookCard({
 
           {!compact && (
             <div className="mt-auto pt-3">
-              <Button size="sm" className="w-full gap-2 transition-colors duration-200 ease-out active:scale-[0.98]" disabled={addDisabled} onClick={() => addToCart(book)}>
+              <Button
+                size="sm"
+                className="w-full gap-2 transition-colors duration-200 ease-out active:scale-[0.98]"
+                disabled={addDisabled}
+                onClick={() => addToCart(book, 1, activeVariant)}
+              >
                 <ShoppingCart size={15} />
                 {addDisabled ? "Out of stock" : "Add to cart"}
               </Button>
@@ -494,9 +369,10 @@ function IconBtn({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "book-card__icon-btn flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground",
+        "book-card__icon-btn flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-primary",
+        // Soft shadow on the glyph only (no chip), so it stays visible on any cover.
+        "[filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.35))]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-        active && "text-primary",
         className,
       )}
     >

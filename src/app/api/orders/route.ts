@@ -8,8 +8,13 @@ import { orderInclude, toOrder } from "@/lib/mappers";
 import { prismaRepositories } from "@/services/prisma-repositories";
 import { fail, handle, isUuid, ok, readJson, str } from "@/lib/api-route";
 import { cookies } from "next/headers";
-import { OTP_VERIFIED_COOKIE, normalizeOtpPhone, readOtpPayload } from "@/lib/otp";
 import { createHash } from "node:crypto";
+import {
+  OTP_VERIFIED_COOKIE,
+  normalizeOtpPhone,
+  safeEqualHex,
+  verifyOtpToken,
+} from "@/lib/otp";
 
 class OrderError extends Error {}
 
@@ -68,16 +73,15 @@ export const POST = handle(async (request: Request) => {
     return fail("Please enter a valid mobile number", 400);
   }
   const otpToken = str(body.otpToken, 2000);
-  const otpPayload = readOtpPayload<{ phone: string; expiresAt: number }>(otpToken);
+  const otpPayload = verifyOtpToken(otpToken);
   const jar = await cookies();
   const verifiedCookie = jar.get(OTP_VERIFIED_COOKIE)?.value;
   const tokenHash = otpToken ? createHash("sha256").update(otpToken).digest("hex") : "";
   if (
     !otpPayload ||
     otpPayload.phone !== normalizedAddressPhone ||
-    otpPayload.expiresAt < Date.now() ||
     !verifiedCookie ||
-    tokenHash !== verifiedCookie
+    !safeEqualHex(tokenHash, verifiedCookie)
   ) {
     return fail("Please verify your mobile number before placing the order", 403);
   }
@@ -167,6 +171,7 @@ export const POST = handle(async (request: Request) => {
       }
       return created;
     });
+    jar.delete({ name: OTP_VERIFIED_COOKIE, path: process.env.NEXT_PUBLIC_BASE_PATH || "/" });
     return ok(toOrder(order), { status: 201 });
   } catch (err) {
     if (err instanceof OrderError) return fail(err.message, 409);

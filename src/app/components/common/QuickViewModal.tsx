@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
-import { GitCompare, Heart, Minus, Plus, Share2, ShoppingCart, Zap } from "lucide-react";
+import { ArrowRight, GitCompare, Heart, Minus, Plus, Share2, ShoppingCart, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { BookCover } from "./BookCover";
-import { PriceTag } from "./PriceTag";
 import { RatingStars } from "./RatingStars";
 import { useQuickView } from "../../contexts/QuickViewContext";
 import { useStore } from "../../contexts/StoreContext";
 import { useCatalog } from "../../contexts/CatalogContext";
 import { discountPercent, formatDate, formatTk } from "../../../lib/format";
+import type { ProductVariant } from "../../../types";
 import { cn } from "../ui/utils";
+
+const MAX_QTY = 10;
+const keyOf = (v: ProductVariant) => v.id ?? v.name;
 
 export function QuickViewModal() {
   const { book, close } = useQuickView();
@@ -23,34 +26,41 @@ export function QuickViewModal() {
   const [variantKey, setVariantKey] = useState("");
   const [qty, setQty] = useState(1);
 
+  // Reset when a different book is opened; pre-select the first in-stock format.
   useEffect(() => {
-    if (book) {
-      const first = book.variants?.[0];
-      setVariantKey(first?.id ?? first?.name ?? "");
-      setQty(1);
-    }
-  }, [book]);
+    if (!book) return;
+    const first = book.variants?.find((v) => v.stock > 0) ?? book.variants?.[0];
+    setVariantKey(first ? keyOf(first) : "");
+    setQty(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.id]);
 
   if (!book) return null;
+
   const authorName = book.authorIds.map((id) => authorById(id)?.name).filter(Boolean).join(", ");
   const publisher = publisherById(book.publisherId)?.name;
-  const variants = book.variants?.length
-    ? book.variants
-    : [{ name: "Paperback (Premium)", price: book.price, oldPrice: book.oldPrice, flashPrice: book.flashSale?.price, stock: book.stock }];
-  const variant = variants.find((candidate) => (candidate.id ?? candidate.name) === variantKey) ?? variants[0];
-  const price = variant.flashPrice ?? variant.price;
-  const oldPrice = variant.oldPrice;
-  const stock = variant.stock;
+
+  const variants = book.variants ?? [];
+  const variant = variants.find((v) => keyOf(v) === variantKey) ?? variants[0];
+  const price = variant?.flashPrice ?? variant?.price ?? book.flashSale?.price ?? book.price;
+  const oldPrice = (variant ? variant.oldPrice : book.oldPrice) ?? 0;
+  const stock = variant?.stock ?? book.stock;
   const savings = oldPrice > price ? oldPrice - price : 0;
   const discount = discountPercent(price, oldPrice);
+  const outOfStock = stock <= 0;
+  const lowStock = !outOfStock && stock <= 5;
+  const maxQty = Math.max(1, Math.min(stock, MAX_QTY));
+  const safeQty = Math.min(qty, maxQty);
   const wished = inWishlist(book.id);
   const compared = inCompare(book.id);
-  const outOfStock = stock <= 0;
-  const buyNow = () => {
-    addToCart(book, qty, variant);
-    close();
-    navigate("/checkout");
-  };
+
+  const flashEndsAt =
+    book.flashSale && (variant ? variant.flashPrice != null : true) && new Date(book.flashSale.endsAt).getTime() > Date.now()
+      ? book.flashSale.endsAt
+      : undefined;
+
+  const add = () => { addToCart(book, safeQty, variant); close(); };
+  const buyNow = () => { addToCart(book, safeQty, variant); close(); navigate("/checkout"); };
   const share = async () => {
     const url = `${window.location.origin}/book/${book.slug}`;
     try {
@@ -59,75 +69,159 @@ export function QuickViewModal() {
     } catch { /* cancelled */ }
   };
 
+  const ghost = "flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground";
+
   return (
     <Dialog open={!!book} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-2xl lg:min-w-5xl max-h-[90dvh] overflow-y-auto p-0">
-        <div className="grid gap-0 sm:grid-cols-2">
-          <div className="aspect-[2/3] lg:aspect-[1/1] sm:aspect-auto">
-            <BookCover title={book.title} author={authorName} coverUrl={book.coverUrl} />
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-4xl">
+        {/* Mobile: whole modal scrolls. sm+: each column manages its own height. */}
+        <div className="grid max-h-[90dvh] overflow-y-auto sm:grid-cols-[2fr_3fr] sm:overflow-hidden">
+          {/* Cover */}
+          <div className="flex items-center justify-center bg-secondary/60 p-6 sm:p-8">
+            <div className="aspect-[2/3] w-full max-w-[220px] overflow-hidden rounded-md shadow-lg ring-1 ring-black/5 sm:max-w-[280px]">
+              <BookCover title={book.title} author={authorName} coverUrl={book.coverUrl} />
+            </div>
           </div>
-          <div className="flex flex-col p-6 pb-3">
-            <DialogTitle className="font-display text-2xl font-semibold tracking-tight">{book.title}</DialogTitle>
-            <DialogDescription className="mt-1 text-sm">
-              {authorName}
-              {publisher ? ` · ${publisher}` : ""}
-            </DialogDescription>
-            <div className="mt-3">
-              <RatingStars value={book.ratingAvg} count={book.ratingCount} />
-            </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {variants.map((candidate) => (
-                <button
-                  key={candidate.id ?? candidate.name}
-                  type="button"
-                  onClick={() => { setVariantKey(candidate.id ?? candidate.name); setQty(1); }}
-                  className={cn("rounded-md border px-3 py-2 text-left", (candidate.id ?? candidate.name) === (variant.id ?? variant.name) && "border-primary bg-primary/5")}
-                >
-                  <p className="text-xs font-medium text-muted-foreground">{candidate.name}</p>
-                  <PriceTag price={candidate.flashPrice ?? candidate.price} oldPrice={candidate.oldPrice} size="sm" />
-                  <p className="mt-1 text-sm text-muted-foreground">Availability : in stock</p>
-                  {/* <p className="mt-1 text-xs text-muted-foreground">{candidate.stock > 0 ? `${candidate.stock} in stock` : "Out of stock"}</p> */}
-                </button>
-              ))}
-            </div>
-            <div className="mt-4">
-              {savings > 0 && <p className="mt-1 text-lg text-white rounded bg-[#ff7034] px-3 py-1.5 inline-block">You save {formatTk(savings)}{discount > 0 ? ` · ${discount}% off` : ""}</p>}
-              {book.flashSale && variant.flashPrice && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Zap size={13} className="text-primary" /> Flash sale price until {formatDate(book.flashSale.endsAt)}</p>
+
+          {/* Details */}
+          <div className="flex min-h-0 flex-col sm:max-h-[90dvh]">
+            <div className="flex-1 sm:overflow-y-auto p-6 pb-4">
+              <DialogTitle className="pr-8 font-display text-2xl font-semibold leading-tight tracking-tight">{book.title}</DialogTitle>
+              <DialogDescription className="mt-1 text-sm">
+                {authorName}
+                {publisher ? ` · ${publisher}` : ""}
+              </DialogDescription>
+
+              <div className="mt-3 flex items-center gap-2 text-sm">
+                <RatingStars value={book.ratingAvg} size={15} />
+                {book.ratingCount > 0 ? (
+                  <span className="text-muted-foreground tabular-nums">{book.ratingAvg.toFixed(1)} · {book.ratingCount} {book.ratingCount === 1 ? "rating" : "ratings"}</span>
+                ) : (
+                  <span className="text-muted-foreground">No ratings yet</span>
+                )}
+              </div>
+
+              {flashEndsAt && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+                    <Zap size={14} fill="currentColor" /> Flash sale
+                  </span>
+                  <span className="text-xs text-muted-foreground">Ends {formatDate(flashEndsAt)}</span>
+                </div>
+              )}
+
+              {variants.length > 1 && (
+                <div className="mt-4" role="radiogroup" aria-label="Choose format">
+                  <p className="mb-2 text-sm font-medium">Choose format</p>
+                  <div className="grid gap-2">
+                    {variants.map((candidate) => {
+                      const selected = keyOf(candidate) === (variant ? keyOf(variant) : "");
+                      const soldOut = candidate.stock <= 0;
+                      const cPrice = candidate.flashPrice ?? candidate.price;
+                      const cPct = discountPercent(cPrice, candidate.oldPrice ?? 0);
+                      return (
+                        <button
+                          key={keyOf(candidate)}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          disabled={soldOut}
+                          onClick={() => { setVariantKey(keyOf(candidate)); setQty(1); }}
+                          className={cn(
+                            "flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-colors",
+                            selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:border-foreground/30",
+                            soldOut && "cursor-not-allowed opacity-50",
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-medium leading-snug">{candidate.name}</span>
+                            <span className={cn("text-xs", soldOut ? "text-destructive" : candidate.stock <= 5 ? "text-amber-600" : "text-muted-foreground")}>
+                              {soldOut ? "Out of stock" : candidate.stock <= 5 ? `Only ${candidate.stock} left` : "In stock"}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right tabular-nums lining-nums">
+                            <span className="block font-semibold">{formatTk(cPrice)}</span>
+                            {cPct > 0 && (
+                              <span className="text-xs text-muted-foreground">
+                                <span className="line-through">{formatTk(candidate.oldPrice ?? 0)}</span> · -{cPct}%
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Summary for the selected format */}
+              <div className="mt-5">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-display text-3xl font-semibold tabular-nums lining-nums">{formatTk(price)}</span>
+                  {savings > 0 && (
+                    <>
+                      <span className="text-base tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
+                      {discount > 0 && <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">-{discount}%</span>}
+                    </>
+                  )}
+                </div>
+                {savings > 0 && (
+                  <p className="mt-2 inline-block rounded bg-primary/10 px-2.5 py-1 text-sm font-semibold tabular-nums lining-nums text-primary">
+                    You save {formatTk(savings)}
+                  </p>
+                )}
+                <p className={cn("mt-3 flex items-center gap-2 text-sm font-medium", outOfStock && "text-destructive", lowStock && "text-amber-600")}>
+                  <span className={cn("h-2 w-2 rounded-full", outOfStock ? "bg-destructive" : lowStock ? "bg-amber-500" : "bg-accent")} aria-hidden />
+                  <span className="font-normal text-muted-foreground">Availability:</span>
+                  {outOfStock ? "Out of stock" : lowStock ? `Only ${stock} left in stock` : "In stock"}
+                </p>
+              </div>
+
+              {book.description && (
+                <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{book.description}</p>
               )}
             </div>
-            {book.description && (
-              <p className="mt-4 line-clamp-4 text-sm text-muted-foreground">{book.description}</p>
-            )}
-            <div className="mt-auto space-y-3 pt-6">
+
+            {/* Actions: always visible */}
+            <div className="shrink-0 space-y-3 border-t border-border bg-background p-4 sm:px-6">
               <div className="flex items-center gap-3">
                 <span className="text-sm text-muted-foreground">Quantity</span>
                 <div className="inline-flex items-center rounded-md border border-border">
-                  <button aria-label="Decrease quantity" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={qty <= 1} onClick={() => setQty((value) => value - 1)}><Minus size={14} /></button>
-                  <span className="w-9 text-center text-sm tabular-nums">{qty}</span>
-                  <button aria-label="Increase quantity" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={outOfStock || qty >= stock} onClick={() => setQty((value) => value + 1)}><Plus size={14} /></button>
+                  <button aria-label="Decrease quantity" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={outOfStock || safeQty <= 1} onClick={() => setQty(Math.max(1, safeQty - 1))}><Minus size={14} /></button>
+                  <span className="w-9 text-center text-sm tabular-nums" aria-live="polite">{outOfStock ? 0 : safeQty}</span>
+                  <button aria-label="Increase quantity" className="flex h-9 w-9 items-center justify-center disabled:opacity-40" disabled={outOfStock || safeQty >= maxQty} onClick={() => setQty(Math.min(maxQty, safeQty + 1))}><Plus size={14} /></button>
                 </div>
+                {!outOfStock && safeQty >= maxQty && <span className="text-xs text-muted-foreground">Max {maxQty}</span>}
               </div>
+
               <div className="grid grid-cols-2 gap-2">
-                <Button className="cta-add gap-2" disabled={outOfStock} onClick={() => { addToCart(book, qty, variant); close(); }}>
+                <Button className="cta-add gap-2" disabled={outOfStock} onClick={add}>
                   <ShoppingCart size={16} /> Add to cart
                 </Button>
                 <Button className="hover:bg-accent hover:text-accent-foreground" variant="outline" disabled={outOfStock} onClick={buyNow}>Buy now</Button>
               </div>
-              <div className="flex flex-wrap items-center gap-1 text-sm">
-                <button onClick={() => toggleWishlist(book)} aria-pressed={wished} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground">
-                  <Heart size={15} fill={wished ? "currentColor" : "none"} className={wished ? "text-primary" : ""} /> {wished ? "Saved" : "Wishlist"}
-                </button>
-                <button onClick={() => toggleCompare(book)} aria-pressed={compared} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground">
-                  <GitCompare size={15} className={compared ? "text-primary" : ""} /> {compared ? "Comparing" : "Compare"}
-                </button>
-                <button onClick={share} className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground">
-                  <Share2 size={15} /> Share
-                </button>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="grid flex-1 grid-cols-3 gap-1">
+                  <button onClick={() => toggleWishlist(book)} aria-pressed={wished} className={ghost}>
+                    <Heart size={15} fill={wished ? "currentColor" : "none"} className={wished ? "text-primary" : ""} /> {wished ? "Saved" : "Wishlist"}
+                  </button>
+                  <button onClick={() => { toggleCompare(book); toast(compared ? "Removed from compare" : "Added to compare"); }} aria-pressed={compared} className={ghost}>
+                    <GitCompare size={15} className={compared ? "text-primary" : ""} /> {compared ? "Comparing" : "Compare"}
+                  </button>
+                  <button onClick={share} className={ghost}>
+                    <Share2 size={15} /> Share
+                  </button>
+                </div>
               </div>
-              <Button variant="outline" asChild onClick={close}>
-                <Link to={`/book/${book.slug}`}>View details</Link>
-              </Button>
+
+              <Link
+                to={`/book/${book.slug}`}
+                onClick={close}
+                className="flex items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+              >
+                View full details <ArrowRight size={14} />
+              </Link>
             </div>
           </div>
         </div>
