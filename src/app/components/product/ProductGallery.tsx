@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BookCover } from "../common/BookCover";
 import { cn } from "../ui/utils";
+import { ProductImageZoom } from "./ProductImageZoom";
 
 export function ProductGallery({ title, author, coverUrl, images = [], badge }: {
   title: string;
@@ -37,9 +38,12 @@ export function ProductGallery({ title, author, coverUrl, images = [], badge }: 
       )}
       <div className="relative flex flex-1 items-center justify-center rounded-lg bg-secondary/60 p-6 sm:p-10">
         {badge && <div className="absolute left-3 top-3 z-10">{badge}</div>}
-        <div className="aspect-[2/3] w-full max-w-[300px] overflow-hidden rounded-[3px] shadow-sm ring-1 ring-border">
-          <BookCover title={title} author={author} coverUrl={current} />
-        </div>
+        <ProductImageZoom
+          title={title}
+          author={author}
+          coverUrl={current}
+          className="aspect-[2/3] w-full max-w-[300px] rounded-[3px] shadow-sm ring-1 ring-border"
+        />
       </div>
     </div>
   );

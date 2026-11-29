@@ -6,7 +6,6 @@ import { ArrowRight, GitCompare, Heart, Minus, Plus, Share2, ShoppingCart, Zap }
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../ui/dialog";
 import { Button } from "../ui/button";
-import { BookCover } from "./BookCover";
 import { RatingStars } from "./RatingStars";
 import { useQuickView } from "../../contexts/QuickViewContext";
 import { useStore } from "../../contexts/StoreContext";
@@ -14,6 +13,7 @@ import { useCatalog } from "../../contexts/CatalogContext";
 import { discountPercent, formatDate, formatTk } from "../../../lib/format";
 import type { ProductVariant } from "../../../types";
 import { cn } from "../ui/utils";
+import { ProductImageZoom } from "../product/ProductImageZoom";
 
 const MAX_QTY = 10;
 const keyOf = (v: ProductVariant) => v.id ?? v.name;
@@ -78,9 +78,12 @@ export function QuickViewModal() {
         <div className="grid max-h-[90dvh] overflow-y-auto sm:grid-cols-[2fr_3fr] sm:overflow-hidden">
           {/* Cover */}
           <div className="flex items-center justify-center bg-secondary/60 p-6 sm:p-8">
-            <div className="aspect-[2/3] w-full max-w-[220px] overflow-hidden rounded-md shadow-lg ring-1 ring-black/5 sm:max-w-[280px]">
-              <BookCover title={book.title} author={authorName} coverUrl={book.coverUrl} />
-            </div>
+            <ProductImageZoom
+              title={book.title}
+              author={authorName}
+              coverUrl={book.coverUrl}
+              className="aspect-[2/3] w-full max-w-[220px] rounded-md shadow-lg ring-1 ring-black/5 sm:max-w-[280px]"
+            />
           </div>
 
           {/* Details */}
@@ -157,16 +160,16 @@ export function QuickViewModal() {
               {/* Summary for the selected format */}
               <div className="mt-5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-display text-3xl font-semibold tabular-nums lining-nums">{formatTk(price)}</span>
+                  <span className="font-display text-2xl font-semibold tabular-nums lining-nums text-destructive">{formatTk(price)}</span>
                   {savings > 0 && (
                     <>
-                      <span className="text-base tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
-                      {discount > 0 && <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">-{discount}%</span>}
+                      <span className="text-2xl tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
+                      {discount > 0 && <span className="-translate-y-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">-{discount}%</span>}
                     </>
                   )}
                 </div>
                 {savings > 0 && (
-                  <p className="mt-2 inline-block rounded bg-primary/10 px-2.5 py-1 text-sm font-semibold tabular-nums lining-nums text-primary">
+                  <p className="mt-2 inline-block rounded bg-orange px-3 py-1.5 text-base font-semibold tabular-nums lining-nums text-white">
                     You save {formatTk(savings)}
                   </p>
                 )}

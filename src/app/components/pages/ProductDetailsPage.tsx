@@ -443,16 +443,16 @@ function PriceBlock({ price, oldPrice, stock, pct, flashEndsAt }: { price: numbe
     <div>
       {flashEndsAt && <FlashSaleBanner endsAt={flashEndsAt} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-display text-3xl font-semibold tabular-nums lining-nums">{formatTk(price)}</span>
+        <span className="font-display text-2xl font-semibold tabular-nums lining-nums text-destructive">{formatTk(price)}</span>
         {pct > 0 && (
           <>
-            <span className="text-base tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
-            <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">-{pct}%</span>
+            <span className="text-2xl tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
+            <span className="-translate-y-1 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">-{pct}%</span>
           </>
         )}
       </div>
       {pct > 0 && (
-        <p className="mt-2 inline-block rounded bg-primary/10 px-2.5 py-1 text-sm font-semibold tabular-nums lining-nums text-primary">
+        <p className="mt-2 inline-block rounded bg-orange px-3 py-1.5 text-base font-semibold tabular-nums lining-nums text-white">
           You save {formatTk(oldPrice - price)}
         </p>
       )}

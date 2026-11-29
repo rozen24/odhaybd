@@ -9,7 +9,7 @@
 
 import { useState } from "react";
 import { Link } from "@/lib/navigation";
-import { Eye, Heart, Shuffle, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Eye, Heart, Shuffle, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { BookCover } from "./BookCover";
 import { PriceTag } from "./PriceTag";
 import { RatingStars } from "./RatingStars";
@@ -153,7 +153,7 @@ if (typeof document !== "undefined") {
 }
 
 export function BookCard({
-  book, compact = false, className, priceOverride, badge, stockNote, disableAdd = false, showDetails = false,
+  book, compact = false, className, priceOverride, badge, stockNote, disableAdd = false, showDetails = false, removeFromWishlist = false,
 }: {
   book: Book;
   compact?: boolean;
@@ -168,6 +168,8 @@ export function BookCard({
   disableAdd?: boolean;
   /** Show a "View details" link under the add button. */
   showDetails?: boolean;
+  /** Show a remove icon instead of the wishlist toggle. */
+  removeFromWishlist?: boolean;
 }) {
   const { addToCart, toggleWishlist, inWishlist, toggleCompare, inCompare } = useStore();
   const { authorById } = useCatalog();
@@ -232,14 +234,14 @@ export function BookCard({
             <Tooltip>
               <TooltipTrigger asChild>
                 <IconBtn
-                  label={wished ? "Remove from wishlist" : "Add to wishlist"}
+                  label={removeFromWishlist || wished ? "Remove from wishlist" : "Add to wishlist"}
                   active={wished}
                   onClick={() => toggleWishlist(book)}
                 >
-                  <Heart size={17} fill={wished ? "currentColor" : "none"} />
+                  {removeFromWishlist ? <Trash2 size={17} /> : <Heart size={17} fill={wished ? "currentColor" : "none"} />}
                 </IconBtn>
               </TooltipTrigger>
-              <TooltipContent side="left">{wished ? "Remove from wishlist" : "Add to wishlist"}</TooltipContent>
+              <TooltipContent side="left">{removeFromWishlist || wished ? "Remove from wishlist" : "Add to wishlist"}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
