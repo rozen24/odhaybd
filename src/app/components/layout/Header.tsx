@@ -5,7 +5,7 @@
 import { Link, NavLink } from "@/lib/navigation";
 import { useState } from "react";
 import {
-  ChevronDown, GitCompare, Heart, LogOut, Menu, Moon, Phone, ShoppingBag, Star, Sun, User,
+  ChevronDown, GitCompare, Heart, LogOut, Menu, MessageCircle, Moon, Phone, ShoppingBag, Star, Sun, User,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { SearchBar } from "./SearchBar";
@@ -16,7 +16,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useCatalog } from "../../contexts/CatalogContext";
 import { SITE_NAME } from "../../../lib/constants";
 import { ComingSoonBadge } from "../common/EmptyState";
-import { usePopularSearches, useStoreSettings } from "../common/useStoreSettings";
+import { usePopularSearches } from "../common/useStoreSettings";
 import { ACADEMIC_KEYS, ISLAMIC_KEYS, findCategory } from "../common/catalogHelpers";
 import { Button } from "../ui/button";
 import {
@@ -36,16 +36,29 @@ export function Wordmark({ className }: { className?: string }) {
 }
 
 function UtilityBar() {
-  const settings = useStoreSettings();
-  const phone = settings.data?.supportPhone;
   const link = "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded";
   return (
-    <div className="hidden border-b border-border bg-secondary/60 text-xs text-muted-foreground md:block">
-      <div className={cn(CONTAINER, "flex h-8 items-center justify-between gap-4")}>
-        <span className="truncate">{settings.data?.announcement ?? "Books delivered across Bangladesh"}</span>
-        <nav aria-label="Utility" className="flex items-center gap-4">
+    <div className="border-b border-border bg-secondary/60 text-muted-foreground">
+      <div className={cn(CONTAINER, "flex min-h-10 flex-col items-center justify-center gap-1 py-1 text-[11px] sm:min-h-8 sm:flex-row sm:justify-between sm:py-0 sm:text-xs")}>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <a
+            href="https://wa.me/8801733995324"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat with us on WhatsApp at 01733995324"
+            className={cn(link, "flex items-center gap-1")}
+          >
+            <span className="relative flex items-center justify-center" aria-hidden="true">
+              <MessageCircle size={19} className="fill-[#25D366] text-[#25D366]" />
+              <Phone size={9} className="absolute text-white" />
+            </span>
+            <span>Hotline: 01733995324</span>
+          </a>
+          <span className="whitespace-nowrap">9.00 AM - 11.00PM</span>
+        </div>
+        <nav aria-label="Utility" className="hidden items-center gap-4 lg:flex">
           <Link to="/page/customer-care" className={cn(link, "flex items-center gap-1")}>
-            <Phone size={12} /> Customer Care{phone ? `: ${phone}` : ""}
+            <Phone size={12} /> Customer Care
           </Link>
           <Link to="/track" className={link}>Track Order</Link>
           <Link to="/page/become-a-seller" className={link}>Become a Seller</Link>
@@ -122,8 +135,8 @@ export function Header() {
 
   return (
     <>
-      <UtilityBar />
       <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <UtilityBar />
         <div className={cn(CONTAINER, "flex h-16 items-center gap-3 md:gap-6")}>
           <button type="button" className="rounded p-1 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" aria-label="Open menu" onClick={() => setMobileOpen(true)}>
             <Menu size={22} />
