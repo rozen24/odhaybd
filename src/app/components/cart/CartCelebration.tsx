@@ -25,9 +25,9 @@ function seeded(seed: number) {
 
 const rand = seeded(7);
 
-const RAIN_SPREAD_MS = 2200; // how long new pieces keep starting to fall
+const RAIN_SPREAD_MS = 1200; // how long new pieces keep starting to fall
 
-const confetti = Array.from({ length: 180 }, (_, i) => {
+const confetti = Array.from({ length: 360 }, (_, i) => {
   const isSquare = rand() > 0.55;
   const w = 6 + Math.round(rand() * 8); // 6-14px
   const h = isSquare ? w : 5 + Math.round(rand() * 6); // 5-11px
