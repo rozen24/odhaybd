@@ -4,7 +4,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
-import { Check, ChevronLeft, CreditCard, MapPin, Plus, ShieldCheck, ShoppingCart, Tag } from "lucide-react";
+import {
+  Banknote, Building2, Check, ChevronLeft, CreditCard, MapPin, Phone, Plus,
+  ShieldCheck, ShoppingCart, Smartphone, Tag, UserRound, Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "../../contexts/StoreContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -30,6 +34,15 @@ const STEPS = [
   { id: "payment", label: "Payment", icon: CreditCard },
   { id: "review", label: "Review", icon: Check },
 ] as const;
+
+const PAYMENT_ICONS: Record<PaymentMethod, LucideIcon> = {
+  cod: Banknote,
+  bkash: Smartphone,
+  nagad: Wallet,
+  rocket: Smartphone,
+  sslcommerz: CreditCard,
+  stripe: CreditCard,
+};
 
 const variantOf = (b: Book, variantId?: string) => b.variants?.find((variant) => variant.id === variantId) ?? b.variants?.[0];
 const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashPrice ?? variantOf(b, variantId)?.price ?? b.flashSale?.price ?? b.price;
@@ -226,8 +239,14 @@ export default function CheckoutPage() {
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           {step === 0 && (
-            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <h2 className="mb-1 font-display text-xl font-semibold">Delivery address</h2>
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><MapPin size={19} /></span>
+                <div>
+                  <h2 className="font-display text-xl font-semibold">Delivery address</h2>
+                  <p className="text-sm text-muted-foreground">Where should we deliver your books?</p>
+                </div>
+              </div>
               {!user && <p className="mb-4 text-sm text-muted-foreground">Checking out as a guest. <Link to="/login?redirect=/checkout" className="text-primary hover:underline">Sign in</Link> to use saved addresses.</p>}
               {saved.length > 0 && (
                 <div className="mb-5 mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Saved addresses">
@@ -238,11 +257,14 @@ export default function CheckoutPage() {
                       role="radio"
                       aria-checked={addrChoice === a.id}
                       onClick={() => setAddrChoice(a.id)}
-                      className={cn("rounded-lg border p-4 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", addrChoice === a.id ? "border-primary bg-primary/5" : "border-border hover:border-foreground/30")}
+                      className={cn("rounded-xl border p-4 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", addrChoice === a.id ? "border-primary bg-primary/5" : "border-border hover:border-foreground/30")}
                     >
-                      <span className="flex items-center justify-between font-medium">{a.label}{a.isDefault && <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">Default</span>}</span>
-                      <span className="mt-1 block">{a.fullName} · {a.phone}</span>
-                      <span className="block text-muted-foreground">{a.street}, {a.area}, {a.district}</span>
+                      <span className="flex items-center justify-between font-medium">
+                        <span className="flex items-center gap-2"><MapPin size={15} className="text-primary" />{a.label}</span>
+                        {a.isDefault && <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">Default</span>}
+                      </span>
+                      <span className="mt-2 flex items-center gap-2"><UserRound size={14} className="text-muted-foreground" />{a.fullName}<Phone size={13} className="ml-1 text-muted-foreground" />{a.phone}</span>
+                      <span className="mt-1 flex items-start gap-2 text-muted-foreground"><Building2 size={14} className="mt-0.5 shrink-0" />{a.street}, {a.area}, {a.district}</span>
                     </button>
                   ))}
                   <button
@@ -258,16 +280,16 @@ export default function CheckoutPage() {
               )}
               {addrChoice === NEW && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <Field label="Full name" id="co-name"><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
-                  <Field label="Phone" id="co-phone"><Input id="co-phone" type="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={(e) => set("phone", e.target.value)} required autoComplete="tel" /></Field>
-                  <Field label="District" id="co-district">
+                  <Field label="Full name" id="co-name" icon={UserRound}><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
+                  <Field label="Phone number" id="co-phone" icon={Phone}><Input id="co-phone" type="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={(e) => set("phone", e.target.value)} required autoComplete="tel" /></Field>
+                  <Field label="District" id="co-district" icon={MapPin}>
                     <Select value={form.district} onValueChange={(v) => set("district", v)}>
                       <SelectTrigger id="co-district"><SelectValue /></SelectTrigger>
                       <SelectContent>{DISTRICTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                     </Select>
                   </Field>
-                  <Field label="Area / Thana" id="co-area"><Input id="co-area" value={form.area} onChange={(e) => set("area", e.target.value)} required /></Field>
-                  <div className="sm:col-span-2"><Field label="Street address" id="co-street"><Input id="co-street" value={form.street} onChange={(e) => set("street", e.target.value)} required autoComplete="street-address" /></Field></div>
+                  <Field label="Area / Thana" id="co-area" icon={Building2}><Input id="co-area" value={form.area} onChange={(e) => set("area", e.target.value)} required /></Field>
+                  <div className="sm:col-span-2"><Field label="Street address" id="co-street" icon={MapPin}><Input id="co-street" value={form.street} onChange={(e) => set("street", e.target.value)} required autoComplete="street-address" /></Field></div>
                   {user && (
                     <label className="flex items-center gap-2 text-sm sm:col-span-2">
                       <Checkbox checked={saveNew} onCheckedChange={(v) => setSaveNew(!!v)} /> Save this address to my account
@@ -290,27 +312,40 @@ export default function CheckoutPage() {
           )}
 
           {step === 1 && (
-            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <h2 className="mb-4 font-display text-xl font-semibold">Payment method</h2>
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><CreditCard size={19} /></span>
+                <div>
+                  <h2 className="font-display text-xl font-semibold">Payment method</h2>
+                  <p className="text-sm text-muted-foreground">Choose how you would like to pay.</p>
+                </div>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
-                {PAYMENT_METHODS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={payment === m.id}
-                    onClick={() => setPayment(m.id)}
-                    className={cn("flex items-center gap-3 rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", payment === m.id ? "border-primary bg-primary/5" : "border-border hover:border-foreground/30")}
-                  >
-                    <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", payment === m.id ? "border-primary" : "border-muted-foreground/40")}>
-                      {payment === m.id && <span className="h-2 w-2 rounded-full bg-primary" />}
-                    </span>
-                    <span>
-                      <span className="block font-medium">{m.label}</span>
-                      <span className="text-xs text-muted-foreground">{m.hint}</span>
-                    </span>
-                  </button>
-                ))}
+                {PAYMENT_METHODS.map((m) => {
+                  const Icon = PAYMENT_ICONS[m.id];
+                  const selected = payment === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setPayment(m.id)}
+                      className={cn("flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-foreground/30")}
+                    >
+                      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>
+                        <Icon size={20} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{m.label}</span>
+                        <span className="text-xs text-muted-foreground">{m.hint}</span>
+                      </span>
+                      <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary" : "border-muted-foreground/40")}>
+                        {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
               {payment !== "cod" && (
                 <p className="mt-4 rounded-md bg-secondary p-3 text-xs text-muted-foreground">
@@ -324,15 +359,15 @@ export default function CheckoutPage() {
             <section className="space-y-4">
               <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
                 <div className="flex items-start justify-between">
-                  <h2 className="font-display text-lg font-semibold">Deliver to</h2>
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><MapPin size={17} className="text-primary" />Deliver to</h2>
                   <button type="button" onClick={() => setStep(0)} className="text-sm text-primary hover:underline">Change</button>
                 </div>
-                <p className="mt-2 text-sm">{address.fullName} · {address.phone}</p>
-                <p className="text-sm text-muted-foreground">{address.street}, {address.area}, {address.district}</p>
+                <p className="mt-3 flex items-center gap-2 text-sm"><UserRound size={14} className="text-muted-foreground" />{address.fullName}<Phone size={13} className="ml-1 text-muted-foreground" />{address.phone}</p>
+                <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground"><Building2 size={14} className="mt-0.5 shrink-0" />{address.street}, {address.area}, {address.district}</p>
               </div>
               <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
                 <div className="flex items-start justify-between">
-                  <h2 className="font-display text-lg font-semibold">Payment</h2>
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><CreditCard size={17} className="text-primary" />Payment</h2>
                   <button type="button" onClick={() => setStep(1)} className="text-sm text-primary hover:underline">Change</button>
                 </div>
                 <p className="mt-2 text-sm">{payLabel}</p>
@@ -412,6 +447,6 @@ export default function CheckoutPage() {
   );
 }
 
-function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>{children}</div>;
+function Field({ label, id, icon: Icon, children }: { label: string; id: string; icon: LucideIcon; children: React.ReactNode }) {
+  return <div className="space-y-1.5"><Label htmlFor={id} className="flex items-center gap-1.5"><Icon size={14} className="text-muted-foreground" />{label}</Label>{children}</div>;
 }
