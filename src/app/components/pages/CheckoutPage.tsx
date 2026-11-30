@@ -1,12 +1,11 @@
-// Checkout stepper: address → payment → review. Supports guest and signed-in
-// checkout (saved address pick or new address), mobile-number OTP verification,
-// coupon validation, payment method selection, and order placement via the API.
+// Checkout stepper: delivery → payment → review, with guests signing in before
+// review. Supports saved addresses, mobile OTP verification, coupons, and orders.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
 import {
   Banknote, Building2, Check, ChevronLeft, CreditCard, MapPin, Phone, Plus,
-  ShieldCheck, ShoppingCart, Smartphone, Tag, UserRound, Wallet,
+  LogIn, ShieldCheck, ShoppingCart, Smartphone, Tag, UserRound, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +33,7 @@ const STEPS = [
   { id: "payment", label: "Payment", icon: CreditCard },
   { id: "review", label: "Review", icon: Check },
 ] as const;
+const SIGN_IN_STEP = { id: "signin", label: "Sign in", icon: LogIn } as const;
 
 const PAYMENT_ICONS: Record<PaymentMethod, LucideIcon> = {
   cod: Banknote,
@@ -57,7 +57,7 @@ const NEW = "__new";
 
 export default function CheckoutPage() {
   const { cart, bookCache, clearCart } = useStore();
-  const { user, saveAddress } = useAuth();
+  const { user, loading: authLoading, saveAddress, signIn, signUp } = useAuth();
   const settings = useStoreSettings();
   const navigate = useNavigate();
 
@@ -75,6 +75,11 @@ export default function CheckoutPage() {
   const [saveNew, setSaveNew] = useState(false);
   const [payment, setPayment] = useState<PaymentMethod>("cod");
   const [placing, setPlacing] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // OTP verification: the token is issued by the server for one specific phone.
   const [otpState, setOtpState] = useState<{ phone: string; token: string } | null>(null);
@@ -93,8 +98,15 @@ export default function CheckoutPage() {
   // When the user profile loads after mount, adopt the default address.
   useEffect(() => {
     if (def && addrChoice === NEW && !form.area && !form.street) setAddrChoice(def.id);
+    if (user) {
+      setForm((current) => ({
+        ...current,
+        fullName: current.fullName || user.name,
+        phone: current.phone || user.phone || "",
+      }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [def?.id]);
+  }, [def?.id, user?.id]);
 
   const lines = cart.map((c) => ({ item: c, book: bookCache[c.bookId] })).filter((l): l is { item: typeof l.item; book: Book } => !!l.book);
   const resolving = cart.length > 0 && lines.length < cart.length;
@@ -160,8 +172,43 @@ export default function CheckoutPage() {
     );
   }
 
+  if (authLoading) {
+    return <div className={cn(CONTAINER, "py-8")}><PanelSkeleton rows={3} /></div>;
+  }
+
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const addressValid = !!(address.fullName && isValidBdPhone(address.phone) && address.area && address.street);
+  const steps = user ? STEPS : [...STEPS.slice(0, 2), SIGN_IN_STEP];
+  const authenticate = async () => {
+    if (!authEmail.trim() || !authPassword || (authMode === "signup" && !authName.trim())) {
+      toast.error("Please fill in all sign-in details.");
+      return;
+    }
+    if (authMode === "signup" && authPassword.length < 6) {
+      toast.error("Your password must be at least 6 characters.");
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      if (authMode === "signup") {
+        await signUp({ name: authName.trim(), email: authEmail.trim(), password: authPassword, role: "customer" });
+        toast.success("Account created!");
+      } else {
+        await signIn(authEmail.trim(), authPassword);
+        toast.success("Welcome back!");
+      }
+    } catch (err) {
+      toast.error(`${authMode === "signup" ? "Sign-up" : "Sign-in"} failed: ${(err as Error).message}`);
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+  const submitAuthOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void authenticate();
+    }
+  };
 
   const next = () => {
     if (step === 0 && !addressValid) { toast.error("Please fill in all delivery details with a valid mobile number."); return; }
@@ -172,6 +219,10 @@ export default function CheckoutPage() {
 
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      toast.error("Please sign in before placing your order.");
+      return;
+    }
     if (step < 2) { next(); return; }
     if (!addressValid) {
       toast.error("Please fill in all delivery details with a valid mobile number.");
@@ -191,11 +242,11 @@ export default function CheckoutPage() {
       price: priceOf(l.book, l.item.variantId), quantity: l.item.qty,
     }));
     try {
-      if (user && addrChoice === NEW && saveNew) {
+      if (addrChoice === NEW && saveNew) {
         await saveAddress({ id: `addr_${Date.now()}`, label: "Home", isDefault: saved.length === 0, ...form }).catch((err) => console.error("Save address failed:", err));
       }
       const order = await services.orders.create({
-        userId: user?.id ?? null, items, subtotal, shipping, discount, total,
+        userId: user.id, items, subtotal, shipping, discount, total,
         ...(applied ? { couponCode: applied.code } : {}),
         paymentMethod: payment, address: orderAddress,
         otpToken: otpState.token, // the server must re-verify this token against address.phone
@@ -220,7 +271,7 @@ export default function CheckoutPage() {
 
       {/* Stepper */}
       <ol className="mb-8 mt-6 flex items-center gap-2 sm:gap-4" aria-label="Checkout steps">
-        {STEPS.map((s, i) => {
+        {steps.map((s, i) => {
           const done = i < step;
           const active = i === step;
           return (
@@ -237,7 +288,7 @@ export default function CheckoutPage() {
                 </span>
                 <span className={cn("hidden text-sm sm:inline", active ? "font-semibold" : "text-muted-foreground")}>{s.label}</span>
               </button>
-              {i < STEPS.length - 1 && <span className={cn("h-px flex-1", done ? "bg-accent" : "bg-border")} />}
+              {i < steps.length - 1 && <span className={cn("h-px flex-1", done ? "bg-accent" : "bg-border")} />}
             </li>
           );
         })}
@@ -254,7 +305,6 @@ export default function CheckoutPage() {
                   <p className="text-sm text-muted-foreground">Where should we deliver your books?</p>
                 </div>
               </div>
-              {!user && <p className="mb-4 text-sm text-muted-foreground">Checking out as a guest. <Link to="/login?redirect=/checkout" className="text-primary hover:underline">Sign in</Link> to use saved addresses.</p>}
               {saved.length > 0 && (
                 <div className="mb-5 mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Saved addresses">
                   {saved.map((a) => (
@@ -363,7 +413,47 @@ export default function CheckoutPage() {
             </section>
           )}
 
-          {step === 2 && (
+          {step === 2 && !user && (
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+              <div className="mb-5 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><LogIn size={19} /></span>
+                <div>
+                  <h2 className="font-display text-xl font-semibold">{authMode === "signin" ? "Sign in to place your order" : "Create your account"}</h2>
+                  <p className="text-sm text-muted-foreground">Your delivery and payment details will be kept while you sign in.</p>
+                </div>
+              </div>
+              <div className="mb-5 flex gap-2">
+                <Button type="button" variant={authMode === "signin" ? "default" : "outline"} onClick={() => setAuthMode("signin")} disabled={authSubmitting}>Sign in</Button>
+                <Button type="button" variant={authMode === "signup" ? "default" : "outline"} onClick={() => setAuthMode("signup")} disabled={authSubmitting}>Create account</Button>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {authMode === "signup" && (
+                  <Field label="Full name" id="checkout-auth-name" icon={UserRound}>
+                    <Input id="checkout-auth-name" autoComplete="name" value={authName} onChange={(e) => setAuthName(e.target.value)} />
+                  </Field>
+                )}
+                <Field label="Email" id="checkout-auth-email" icon={UserRound}>
+                  <Input id="checkout-auth-email" type="email" autoComplete="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} onKeyDown={submitAuthOnEnter} />
+                </Field>
+                <Field label="Password" id="checkout-auth-password" icon={ShieldCheck}>
+                  <Input
+                    id="checkout-auth-password"
+                    type="password"
+                    autoComplete={authMode === "signin" ? "current-password" : "new-password"}
+                    minLength={authMode === "signup" ? 6 : undefined}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    onKeyDown={submitAuthOnEnter}
+                  />
+                </Field>
+              </div>
+              <Button type="button" size="lg" className="mt-5 w-full sm:w-auto" onClick={authenticate} disabled={authSubmitting}>
+                {authSubmitting ? "Please wait…" : authMode === "signin" ? "Sign in and continue" : "Create account and continue"}
+              </Button>
+            </section>
+          )}
+
+          {step === 2 && !!user && (
             <section className="space-y-4">
               <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
                 <div className="flex items-start justify-between">
@@ -399,7 +489,7 @@ export default function CheckoutPage() {
             {step > 0 ? (
               <Button type="button" variant="ghost" className="gap-1" onClick={() => setStep((s) => s - 1)}><ChevronLeft size={16} /> Back</Button>
             ) : <Button asChild variant="ghost" className="gap-1"><Link to="/cart"><ChevronLeft size={16} /> Back to cart</Link></Button>}
-            {step < 2 && <Button type="button" size="lg" onClick={next}>Continue to {STEPS[step + 1].label.toLowerCase()}</Button>}
+            {step < 2 && <Button type="button" size="lg" onClick={next}>Continue to {steps[step + 1].label.toLowerCase()}</Button>}
           </div>
         </div>
 
@@ -442,11 +532,11 @@ export default function CheckoutPage() {
             {!phoneVerified && (
               <p className="mt-4 text-center text-sm text-destructive">Please verify your mobile number first</p>
             )}
-            {step === 2 ? (
+            {step === 2 && user ? (
               <Button type="submit" size="lg" className="mt-5 w-full" disabled={placing || resolving || !phoneVerified}>{placing ? "Placing order…" : `Place order · ${formatTk(total)}`}</Button>
-            ) : (
+            ) : step < 2 ? (
               <Button type="button" size="lg" className="mt-5 w-full" onClick={next}>Continue</Button>
-            )}
+            ) : <p className="mt-5 text-center text-sm text-muted-foreground">Sign in to continue and place your order.</p>}
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck size={13} className="text-accent" /> Your details are sent securely</p>
           </div>
         </div>

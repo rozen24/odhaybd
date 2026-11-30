@@ -33,7 +33,8 @@ export const GET = handle(async () => {
 // Place an order. Prices, shipping, coupon discount and totals are all computed
 // here from the database. Anything the browser sends for those is ignored.
 export const POST = handle(async (request: Request) => {
-  const user = await getSessionUser(); // optional: guests can check out too
+  const user = await getSessionUser();
+  if (!user) return fail("Please sign in before placing your order", 401);
   const body = await readJson(request);
 
   // 1. Validate and merge cart lines
@@ -135,7 +136,7 @@ export const POST = handle(async (request: Request) => {
       }
       const created = await tx.order.create({
         data: {
-          userId: user?.id ?? null,
+          userId: user.id,
           status: "PENDING",
           subtotal,
           shipping,
@@ -160,15 +161,13 @@ export const POST = handle(async (request: Request) => {
         },
         include: orderInclude,
       });
-      if (user) {
-        await tx.notification.create({
-          data: {
-            userId: user.id,
-            title: "Order placed",
-            body: `We received your order #${created.id.slice(-8).toUpperCase()}.`,
-          },
-        });
-      }
+      await tx.notification.create({
+        data: {
+          userId: user.id,
+          title: "Order placed",
+          body: `We received your order #${created.id.slice(-8).toUpperCase()}.`,
+        },
+      });
       return created;
     });
     jar.delete({ name: OTP_VERIFIED_COOKIE, path: process.env.NEXT_PUBLIC_BASE_PATH || "/" });

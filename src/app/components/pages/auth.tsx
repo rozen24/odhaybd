@@ -126,6 +126,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const { signUp } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "customer" as "customer" | "seller" });
   const [loading, setLoading] = useState(false);
 
@@ -135,7 +136,7 @@ export function RegisterPage() {
     try {
       await signUp(form);
       toast.success("Account created!");
-      navigate("/account");
+      navigate(params.get("redirect") === "/checkout" ? "/checkout" : "/account");
     } catch (err) {
       toast.error(`Sign-up failed: ${(err as Error).message}`);
     } finally {
