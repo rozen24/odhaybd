@@ -44,6 +44,13 @@ const PAYMENT_ICONS: Record<PaymentMethod, LucideIcon> = {
   stripe: CreditCard,
 };
 
+const PAYMENT_LOGOS: Partial<Record<PaymentMethod, string>> = {
+  bkash: "/payments/bkash.svg",
+  nagad: "/payments/nagad.svg",
+  rocket: "/payments/rocket.svg",
+  sslcommerz: "/payments/card-networks.svg",
+};
+
 const variantOf = (b: Book, variantId?: string) => b.variants?.find((variant) => variant.id === variantId) ?? b.variants?.[0];
 const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashPrice ?? variantOf(b, variantId)?.price ?? b.flashSale?.price ?? b.price;
 const NEW = "__new";
@@ -323,6 +330,7 @@ export default function CheckoutPage() {
               <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
                 {PAYMENT_METHODS.map((m) => {
                   const Icon = PAYMENT_ICONS[m.id];
+                  const logo = PAYMENT_LOGOS[m.id];
                   const selected = payment === m.id;
                   return (
                     <button
@@ -333,8 +341,8 @@ export default function CheckoutPage() {
                       onClick={() => setPayment(m.id)}
                       className={cn("flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-foreground/30")}
                     >
-                      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>
-                        <Icon size={20} aria-hidden="true" />
+                      <span className={cn("flex h-11 shrink-0 items-center justify-center rounded-lg", logo ? cn("border border-border bg-white px-2", m.id === "sslcommerz" ? "w-36" : "w-24") : cn("w-11", selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"))}>
+                        {logo ? <img src={logo} alt={`${m.label} logo`} className="max-h-8 w-full object-contain" /> : <Icon size={20} aria-hidden="true" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{m.label}</span>

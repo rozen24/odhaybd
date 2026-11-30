@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 42" role="img" aria-labelledby="title">
+  <title id="title">Visa, Mastercard, American Express, UnionPay and Q-Cash</title>
+  <rect x="1" y="4" width="56" height="34" rx="4" fill="#17479E"/>
+  <text x="7" y="28" fill="#FFF" font-family="Arial, sans-serif" font-size="19" font-style="italic" font-weight="700">VISA</text>
+  <rect x="63" y="4" width="48" height="34" rx="4" fill="#151515"/>
+  <circle cx="82" cy="21" r="10" fill="#EB001B"/>
+  <circle cx="94" cy="21" r="10" fill="#F79E1B" fill-opacity=".92"/>
+  <rect x="117" y="4" width="55" height="34" rx="4" fill="#2876B9"/>
+  <text x="122" y="18" fill="#FFF" font-family="Arial, sans-serif" font-size="7" font-weight="700">AMERICAN</text>
+  <text x="122" y="28" fill="#FFF" font-family="Arial, sans-serif" font-size="7" font-weight="700">EXPRESS</text>
+  <rect x="178" y="4" width="59" height="34" rx="4" fill="#FFF" stroke="#D8D8D8"/>
+  <path d="M186 13h17l12 10-12 10h-17l12-10z" fill="#D52B2E"/>
+  <path d="M199 13h17l12 10-12 10h-17l12-10z" fill="#1671B8" fill-opacity=".92"/>
+  <text x="240" y="18" fill="#C8202A" font-family="Arial, sans-serif" font-size="6" font-weight="700">Q-CASH</text>
+  <circle cx="263" cy="25" r="10" fill="#D6222A"/>
+  <text x="257" y="28" fill="#FFF" font-family="Arial, sans-serif" font-size="6" font-weight="700">Q</text>
+</svg>

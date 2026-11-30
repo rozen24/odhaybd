@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 158 52" role="img" aria-labelledby="title">
+  <title id="title">Rocket</title>
+  <path d="M22 5c10 6 15 15 13 25l-8 9-14-14 9-20z" fill="#8C248D"/>
+  <circle cx="25" cy="19" r="4" fill="#FFF"/>
+  <path d="m13 26-8 2 7 7m16 4-2 8-7-7" fill="none" stroke="#8C248D" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path d="m15 34-7 9 12-4" fill="#E4458D"/>
+  <text x="43" y="22" fill="#8C248D" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1">DBBL</text>
+  <text x="42" y="43" fill="#702078" font-family="Arial, sans-serif" font-size="24" font-weight="700">Rocket</text>
+</svg>
