@@ -18,11 +18,11 @@ import { cn } from "../ui/utils";
 const STATUS_FLOW: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "out_for_delivery", "delivered"];
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   pending: "Order placed", confirmed: "Confirmed", processing: "Processing",
-  shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
+  shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled", returned: "Returned",
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
-  const tone = status === "delivered" ? "bg-accent/10 text-accent" : status === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-secondary text-foreground";
+  const tone = status === "delivered" ? "bg-accent/10 text-accent" : status === "cancelled" || status === "returned" ? "bg-destructive/10 text-destructive" : "bg-secondary text-foreground";
   return <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", tone)}>{STATUS_LABEL[status] ?? status}</span>;
 }
 
@@ -30,9 +30,9 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
  *  timestamps/notes from order.timeline; extra entries are listed as history. */
 export function OrderTimeline({ order }: { order: Order }) {
   const timeline = order.timeline ?? [];
-  const cancelled = order.status === "cancelled";
+  const terminal = order.status === "cancelled" || order.status === "returned";
   const reachedIdx = Math.max(STATUS_FLOW.indexOf(order.status), ...timeline.map((t) => STATUS_FLOW.indexOf(t.status)));
-  const steps: OrderStatus[] = cancelled ? [...STATUS_FLOW.slice(0, Math.max(1, reachedIdx + 1)), "cancelled"] : STATUS_FLOW;
+  const steps: OrderStatus[] = terminal ? [...STATUS_FLOW.slice(0, Math.max(1, reachedIdx + 1)), order.status] : STATUS_FLOW;
   const currentStatus = order.status;
 
   return (
@@ -40,18 +40,18 @@ export function OrderTimeline({ order }: { order: Order }) {
       {steps.map((s, i) => {
         const entry = [...timeline].reverse().find((t) => t.status === s);
         const flowIdx = STATUS_FLOW.indexOf(s);
-        const done = s === "cancelled" ? true : flowIdx <= reachedIdx;
+        const done = s === "cancelled" || s === "returned" ? true : flowIdx <= reachedIdx;
         const current = s === currentStatus;
         const last = i === steps.length - 1;
         return (
           <li key={s} className="relative flex gap-4 pb-6 last:pb-0">
-            {!last && <span className={cn("absolute left-[11px] top-6 h-[calc(100%-1.5rem)] w-px", done && !cancelled ? "bg-accent" : "bg-border")} aria-hidden />}
+            {!last && <span className={cn("absolute left-[11px] top-6 h-[calc(100%-1.5rem)] w-px", done && !terminal ? "bg-accent" : "bg-border")} aria-hidden />}
             <span className={cn(
               "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-              s === "cancelled" ? "bg-destructive text-destructive-foreground" : done ? "bg-accent text-accent-foreground" : "border border-border bg-card text-muted-foreground",
-              current && s !== "cancelled" && "ring-4 ring-accent/15",
+              s === "cancelled" || s === "returned" ? "bg-destructive text-destructive-foreground" : done ? "bg-accent text-accent-foreground" : "border border-border bg-card text-muted-foreground",
+              current && s !== "cancelled" && s !== "returned" && "ring-4 ring-accent/15",
             )}>
-              {s === "cancelled" ? <XCircle size={14} /> : done ? <CheckCircle2 size={14} /> : <Circle size={10} />}
+              {s === "cancelled" ? <XCircle size={14} /> : s === "returned" ? <Package size={14} /> : done ? <CheckCircle2 size={14} /> : <Circle size={10} />}
             </span>
             <div className="min-w-0 pt-0.5">
               <p className={cn("text-sm", done ? "font-medium" : "text-muted-foreground", current && "font-semibold")}>{STATUS_LABEL[s]}</p>
@@ -89,10 +89,20 @@ export function OrderSummaryCard({ order }: { order: Order }) {
       </ul>
       <dl className="mt-3 space-y-1.5 border-t border-border pt-4 text-sm">
         <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">{formatTk(order.subtotal)}</dd></div>
-        {order.discount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt><dd className="tabular-nums text-primary">- {formatTk(order.discount)}</dd></div>}
+        {order.discount > order.rewardPointsRedeemed && <div className="flex justify-between"><dt className="text-muted-foreground">Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt><dd className="tabular-nums text-primary">- {formatTk(order.discount - order.rewardPointsRedeemed)}</dd></div>}
+        {order.rewardPointsRedeemed > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Reward points ({order.rewardPointsRedeemed})</dt><dd className="tabular-nums text-primary">- {formatTk(order.rewardPointsRedeemed)}</dd></div>}
         <div className="flex justify-between"><dt className="text-muted-foreground">Delivery</dt><dd className="tabular-nums">{order.shipping === 0 ? "Free" : formatTk(order.shipping)}</dd></div>
         <div className="flex justify-between border-t border-border pt-2"><dt className="font-semibold">Total</dt><dd className="font-display text-lg font-semibold tabular-nums">{formatTk(order.total)}</dd></div>
       </dl>
+      {order.rewardPointsEarned > 0 && order.status !== "cancelled" && (
+        <p className="mt-3 rounded-md bg-accent/5 px-3 py-2 text-sm text-accent">
+          {order.status === "delivered"
+            ? `${order.rewardPointsEarned} reward points earned`
+            : order.status === "returned"
+              ? "Reward points adjusted for returned order"
+              : `${order.rewardPointsEarned} reward points after delivery`}
+        </p>
+      )}
       <div className="mt-4 border-t border-border pt-4 text-sm">
         <p className="mb-1 font-medium">Delivery to</p>
         <p className="text-muted-foreground">{order.address.fullName}, {order.address.phone}</p>

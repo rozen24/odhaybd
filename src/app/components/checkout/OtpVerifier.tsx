@@ -12,8 +12,8 @@ export const normalizePhone = (p: string) => {
 };
 export const isValidBdPhone = (p: string) => /^01[3-9]\d{8}$/.test(normalizePhone(p));
 
-export function OtpVerifier({ phone, verified, onVerified }: {
-  phone: string; verified: boolean; onVerified: (token: string) => void;
+export function OtpVerifier({ phone, verified, onVerified, onPhoneChange, id }: {
+  phone: string; verified: boolean; onVerified: (token: string) => void; onPhoneChange?: (phone: string) => void; id?: string;
 }) {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
@@ -60,24 +60,47 @@ export function OtpVerifier({ phone, verified, onVerified }: {
     finally { setVerifying(false); }
   };
 
-  if (verified) {
-    return (
-      <div className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-sm text-accent">
-        <BadgeCheck size={16} /> {normalizePhone(phone)} is verified
-      </div>
-    );
-  }
+  const phoneDigits = normalizePhone(phone);
+  const localNumber = phoneDigits.startsWith("0") ? phoneDigits.slice(1) : phoneDigits;
+  const changePhone = (value: string) => {
+    const digits = value.replace(/\D/g, "");
+    const local = digits.startsWith("880") ? digits.slice(3) : digits.startsWith("0") ? digits.slice(1) : digits;
+    onPhoneChange?.(local ? `0${local.slice(0, 10)}` : "");
+  };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
-      <p className="text-sm font-medium">Verify your mobile number</p>
+    <div className="space-y-2">
       <div className="flex gap-2">
-        <Input value={phone} readOnly aria-label="Mobile number" className="bg-muted/40" />
-        <Button type="button" onClick={send} disabled={sending || cooldown > 0}>
-          {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : sent ? "Resend OTP" : "Send OTP"}
+        <div className="flex min-w-0 flex-1 items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring/40">
+          <span className="flex h-10 shrink-0 items-center gap-2 border-r border-input px-3 text-sm text-muted-foreground" aria-label="Bangladesh country code">
+            <span className="relative inline-flex h-4 w-6 items-center justify-center overflow-hidden rounded-[2px] bg-[#006a4e]" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#f42a41]" />
+            </span>
+            +880
+          </span>
+          <Input
+            id={id}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="1XXXXXXXXX"
+            value={localNumber}
+            onChange={(e) => changePhone(e.target.value)}
+            readOnly={!onPhoneChange}
+            aria-label="Mobile number"
+            className="min-w-0 border-0 shadow-none focus-visible:ring-0"
+          />
+        </div>
+        <Button type="button" onClick={send} disabled={sending || cooldown > 0 || verified}>
+          {sending ? "পাঠানো হচ্ছে…" : cooldown > 0 ? `আবার পাঠান (${cooldown}s)` : sent ? "আবার OTP পাঠান" : "OTP পাঠান"}
         </Button>
       </div>
-      {sent && (
+      {verified && (
+        <p className="flex items-center gap-2 text-xs text-accent">
+          <BadgeCheck size={14} /> +880 {localNumber} verified
+        </p>
+      )}
+      {!verified && sent && (
         <div className="flex gap-2">
           <Input
             type="text" inputMode="numeric" maxLength={6} placeholder="6-digit code" aria-label="OTP code"

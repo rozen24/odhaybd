@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Profile } from "@/types";
+import { REWARD_INACTIVITY_DAYS } from "@/lib/rewards";
 
 export const SESSION_COOKIE = "bp_session";
 const SESSION_DAYS = 30;
@@ -75,6 +76,26 @@ export async function getSessionUser(): Promise<UserRecord | null> {
     return null;
   }
   if (session.user.status !== "ACTIVE") return null;
+  const rewardExpiry = session.user.rewardPointsLastActivityAt;
+  if (
+    session.user.rewardPoints > 0 &&
+    rewardExpiry &&
+    Date.now() - rewardExpiry.getTime() >= REWARD_INACTIVITY_DAYS * 86_400_000
+  ) {
+    await prisma.user.updateMany({
+      where: {
+        id: session.user.id,
+        rewardPoints: { gt: 0 },
+        rewardPointsLastActivityAt: rewardExpiry,
+      },
+      data: { rewardPoints: 0, rewardPointsLastActivityAt: null },
+    });
+    const refreshed = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: userInclude,
+    });
+    return refreshed?.status === "ACTIVE" ? refreshed : null;
+  }
   return session.user;
 }
 
@@ -99,6 +120,7 @@ export function toProfile(u: UserRecord): Profile {
     avatarUrl: u.avatarUrl ?? undefined,
     walletBalance: Number(u.walletBalance),
     rewardPoints: u.rewardPoints,
+    rewardPointsLastActivityAt: u.rewardPointsLastActivityAt?.toISOString(),
     sellerId: u.seller?.id,
     addresses: u.addresses.map((a) => ({
       id: a.id,

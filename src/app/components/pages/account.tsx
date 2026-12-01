@@ -41,7 +41,7 @@ export function AccountDashboard() {
   const notifs = useQuery(["notifications"], () => services.notifications.forUser());
   const { wishlist } = useStore();
   const unread = notifs.data?.filter((n) => !n.read).length ?? 0;
-  const active = orders.data?.filter((o) => !["delivered", "cancelled"].includes(o.status)).length ?? 0;
+  const active = orders.data?.filter((o) => !["delivered", "cancelled", "returned"].includes(o.status)).length ?? 0;
 
   const stats = [
     { label: "Orders", value: orders.loading ? "…" : String(orders.data?.length ?? 0), hint: active ? `${active} in progress` : "All up to date", icon: Package, to: "/account/orders" },
@@ -129,13 +129,14 @@ const ORDER_FILTERS: { id: "all" | "active" | OrderStatus; label: string }[] = [
   { id: "active", label: "In progress" },
   { id: "delivered", label: "Delivered" },
   { id: "cancelled", label: "Cancelled" },
+  { id: "returned", label: "Returned" },
 ];
 
 export function AccountOrders() {
   const orders = useQuery(["orders", "mine"], () => services.orders.listForUser());
   const [filter, setFilter] = useState<(typeof ORDER_FILTERS)[number]["id"]>("all");
   const list = orders.data?.filter((o) =>
-    filter === "all" ? true : filter === "active" ? !["delivered", "cancelled"].includes(o.status) : o.status === filter);
+    filter === "all" ? true : filter === "active" ? !["delivered", "cancelled", "returned"].includes(o.status) : o.status === filter);
   return (
     <div>
       <SectionHead eyebrow="History" title="My orders" />
@@ -309,6 +310,19 @@ export function AccountProfile() {
   return (
     <div>
       <SectionHead eyebrow="Settings" title="Profile" />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-accent/30 bg-accent/5 p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/10 text-accent"><Gift size={19} /></span>
+          <div>
+            <p className="text-sm font-medium">Reward points</p>
+            <p className="text-xs text-muted-foreground">1 point = ৳1 · Earn points when your order is delivered.</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="font-display text-2xl font-semibold tabular-nums">{user?.rewardPoints ?? 0}</span>
+          <Button asChild size="sm" variant="outline"><Link to="/account/wallet">Points & rewards</Link></Button>
+        </div>
+      </div>
       <form onSubmit={save} className="max-w-xl rounded-lg border border-border bg-card p-6">
         <div className="mb-6 flex items-center gap-4">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary font-display text-xl font-semibold">{(user?.name || "?").charAt(0).toUpperCase()}</span>
@@ -330,24 +344,28 @@ export function AccountProfile() {
 
 export function AccountWallet() {
   const { user } = useAuth();
+  const rewardPoints = user?.rewardPoints ?? 0;
   return (
     <div>
-      <SectionHead eyebrow="Rewards" title="Wallet & rewards" action={<ComingSoonBadge />} />
-      <div className="mb-5 rounded-lg border border-dashed border-border bg-secondary/50 p-4 text-sm text-muted-foreground">
-        Wallet top-ups, payouts and points redemption aren't available yet. Balances below are shown for reference only.
+      <SectionHead eyebrow="Rewards" title="Points & rewards" />
+      <div className="mb-5 rounded-lg border border-accent/30 bg-accent/5 p-5 text-sm text-muted-foreground">
+        Earn 2 points for every ৳100 spent on books. Points are added after delivery, and 1 point is worth ৳1 at checkout.
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-lg border border-accent/30 bg-card p-6">
+          <div className="flex items-center justify-between"><Gift size={20} className="text-accent" /><span className="rounded bg-accent/10 px-2 py-1 text-xs font-medium text-accent">{rewardPoints > 0 ? "Ready to use" : rewardPoints < 0 ? "Points adjustment" : "No points yet"}</span></div>
+          <p className="mt-4 font-display text-3xl font-semibold tabular-nums">{rewardPoints}</p>
+          <p className="text-sm text-muted-foreground">Reward points · {formatTk(Math.max(0, rewardPoints))} redeemable value</p>
+          {rewardPoints < 0 && <p className="mt-2 text-xs text-muted-foreground">Future reward points will first offset returned-order adjustments.</p>}
+          <p className="mt-4 text-xs text-muted-foreground">Redeem at least 50 points, up to 30% of an order subtotal. Points cannot be used on flash-sale books or books discounted by 30% or more.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Points expire after 12 months without reward activity.</p>
+          <Button asChild className="mt-4" size="sm"><Link to="/books">Shop books</Link></Button>
+        </div>
         <div className="rounded-lg border border-border bg-card p-6 opacity-80">
           <div className="flex items-center justify-between"><Wallet size={20} className="text-muted-foreground" /><ComingSoonBadge /></div>
           <p className="mt-4 font-display text-3xl font-semibold tabular-nums">{formatTk(user?.walletBalance ?? 0)}</p>
           <p className="text-sm text-muted-foreground">Wallet balance</p>
           <Button className="mt-4" variant="outline" size="sm" disabled aria-disabled>Add money</Button>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-6 opacity-80">
-          <div className="flex items-center justify-between"><Gift size={20} className="text-muted-foreground" /><ComingSoonBadge /></div>
-          <p className="mt-4 font-display text-3xl font-semibold tabular-nums">{user?.rewardPoints ?? 0}</p>
-          <p className="text-sm text-muted-foreground">Reward points</p>
-          <Button className="mt-4" variant="outline" size="sm" disabled aria-disabled>Redeem points</Button>
         </div>
       </div>
     </div>

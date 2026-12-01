@@ -45,6 +45,12 @@ function numberValue(value: Prisma.Decimal | number | null | undefined): number 
 function toBook(product: ProductRecord): Book {
   const now = Date.now();
   const variantFlashIsLive = !!product.flashSaleEndsAt && product.flashSaleEndsAt.getTime() > now;
+  const rewardRedemptionBlocked = product.dealProducts.some(({ campaign, originalPrice, dealPrice }) =>
+    campaign.startAt.getTime() <= now &&
+    (!campaign.endAt || campaign.endAt.getTime() > now) &&
+    Number(originalPrice) > 0 &&
+    (Number(originalPrice) - Number(dealPrice)) / Number(originalPrice) >= 0.3,
+  );
   const variantRecords = [...product.variants].sort((a, b) => {
     const aPaperback = a.name.toLowerCase().includes("paperback");
     const bPaperback = b.name.toLowerCase().includes("paperback");
@@ -107,6 +113,7 @@ function toBook(product: ProductRecord): Book {
     flashSale: variantFlashIsLive && defaultVariant.flashPrice
       ? { price: defaultVariant.flashPrice, endsAt: product.flashSaleEndsAt!.toISOString() }
       : undefined,
+    rewardRedemptionBlocked,
     createdAt: product.createdAt.toISOString(),
   };
 }

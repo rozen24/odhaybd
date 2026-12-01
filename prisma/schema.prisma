@@ -36,6 +36,7 @@ enum OrderStatus {
   OUT_FOR_DELIVERY
   DELIVERED
   CANCELLED
+  RETURNED
 }
 
 enum PaymentMethod {
@@ -91,6 +92,7 @@ model User {
   phone         String?
   walletBalance Decimal        @default(0) @db.Decimal(12, 2)
   rewardPoints  Int            @default(0)
+  rewardPointsLastActivityAt DateTime?
   seller        Seller?
   addresses     Address[]
   accounts      Account[]
@@ -409,6 +411,8 @@ model Order {
   subtotal      Decimal         @db.Decimal(12, 2)
   shipping      Decimal         @db.Decimal(12, 2)
   discount      Decimal         @default(0) @db.Decimal(12, 2)
+  rewardPointsRedeemed Int      @default(0)
+  rewardPointsEarned   Int      @default(0)
   total         Decimal         @db.Decimal(12, 2)
   couponCode    String?
   paymentMethod PaymentMethod   @default(COD)

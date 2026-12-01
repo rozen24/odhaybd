@@ -136,7 +136,7 @@ export function Pill({ tone = "neutral", children }: { tone?: keyof typeof PILL;
 
 export function orderTone(status: string): keyof typeof PILL {
   if (status === "delivered") return "positive";
-  if (status === "cancelled") return "negative";
+  if (status === "cancelled" || status === "returned") return "negative";
   if (status === "pending") return "neutral";
   return "primary";
 }

@@ -28,6 +28,8 @@ export function toOrder(o: OrderRecord): Order {
     subtotal: Number(o.subtotal),
     shipping: Number(o.shipping),
     discount: Number(o.discount),
+    rewardPointsRedeemed: o.rewardPointsRedeemed,
+    rewardPointsEarned: o.rewardPointsEarned,
     total: Number(o.total),
     couponCode: o.couponCode ?? undefined,
     paymentMethod: o.paymentMethod.toLowerCase() as Order["paymentMethod"],

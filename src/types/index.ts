@@ -14,6 +14,7 @@ export interface Profile {
   sellerId?: string;
   walletBalance: number;
   rewardPoints: number;
+  rewardPointsLastActivityAt?: string;
   addresses: Address[];
   createdAt: string;
 }
@@ -78,6 +79,7 @@ export interface Book {
   isEditorsChoice: boolean;
   isAwardWinner: boolean;
   flashSale?: { price: number; endsAt: string };
+  rewardRedemptionBlocked?: boolean;
   createdAt: string;
 }
 
@@ -135,7 +137,8 @@ export type OrderStatus =
   | "shipped"
   | "out_for_delivery"
   | "delivered"
-  | "cancelled";
+  | "cancelled"
+  | "returned";
 
 export type PaymentMethod = "cod" | "bkash" | "nagad" | "rocket" | "sslcommerz" | "stripe";
 
@@ -162,6 +165,8 @@ export interface Order {
   subtotal: number;
   shipping: number;
   discount: number;
+  rewardPointsRedeemed: number;
+  rewardPointsEarned: number;
   total: number;
   couponCode?: string;
   paymentMethod: PaymentMethod;

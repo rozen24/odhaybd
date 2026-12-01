@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
 import {
-  Banknote, Building2, Check, ChevronLeft, CreditCard, MapPin, Phone, Plus,
+  Banknote, Building2, Check, ChevronLeft, CreditCard, Gift, MapPin, Phone, Plus,
   LogIn, ShieldCheck, ShoppingCart, Smartphone, Tag, UserRound, Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +20,12 @@ import { COUPON_KEY, Row } from "./commerce";
 import { OtpVerifier, normalizePhone, isValidBdPhone } from "../checkout/OtpVerifier";
 import { formatTk } from "../../../lib/format";
 import { DISTRICTS, PAYMENT_METHODS, OUTSIDE_SHIPPING } from "../../../lib/constants";
+import {
+  calculateEarnedRewardPoints,
+  isRewardRedemptionEligible,
+  maximumRedeemableRewardPoints,
+  MIN_REWARD_REDEMPTION,
+} from "../../../lib/rewards";
 import type { Address, Book, OrderItem, PaymentMethod } from "../../../types";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -53,11 +59,12 @@ const PAYMENT_LOGOS: Partial<Record<PaymentMethod, string>> = {
 
 const variantOf = (b: Book, variantId?: string) => b.variants?.find((variant) => variant.id === variantId) ?? b.variants?.[0];
 const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashPrice ?? variantOf(b, variantId)?.price ?? b.flashSale?.price ?? b.price;
+const regularPriceOf = (b: Book, variantId?: string) => Math.max(priceOf(b, variantId), variantOf(b, variantId)?.oldPrice ?? b.oldPrice ?? priceOf(b, variantId));
 const NEW = "__new";
 
 export default function CheckoutPage() {
   const { cart, bookCache, clearCart } = useStore();
-  const { user, loading: authLoading, saveAddress, signIn, signUp } = useAuth();
+  const { user, loading: authLoading, saveAddress, signIn, signUp, refresh } = useAuth();
   const settings = useStoreSettings();
   const navigate = useNavigate();
 
@@ -90,6 +97,7 @@ export default function CheckoutPage() {
   const [couponInput, setCouponInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
   const [checking, setChecking] = useState(false);
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
 
   useEffect(() => {
     setCouponInput(sessionStorage.getItem(COUPON_KEY) ?? "");
@@ -111,6 +119,18 @@ export default function CheckoutPage() {
   const lines = cart.map((c) => ({ item: c, book: bookCache[c.bookId] })).filter((l): l is { item: typeof l.item; book: Book } => !!l.book);
   const resolving = cart.length > 0 && lines.length < cart.length;
   const subtotal = lines.reduce((s, l) => s + priceOf(l.book, l.item.variantId) * l.item.qty, 0);
+  const regularSubtotal = lines.reduce((s, l) => s + regularPriceOf(l.book, l.item.variantId) * l.item.qty, 0);
+  const rewardsEligible = lines.length > 0 && lines.every((l) => isRewardRedemptionEligible(l.book, l.item.variantId));
+  const maxRewardPoints = rewardsEligible ? maximumRedeemableRewardPoints(user?.rewardPoints ?? 0, subtotal) : 0;
+  const rewardPointsRedeemed = useRewardPoints && maxRewardPoints >= MIN_REWARD_REDEMPTION ? maxRewardPoints : 0;
+  const couponDiscount = applied?.discount ?? 0;
+  const discount = couponDiscount + rewardPointsRedeemed;
+  const rewardPointsEarned = calculateEarnedRewardPoints(subtotal - couponDiscount - rewardPointsRedeemed);
+  const savings = Math.max(0, regularSubtotal - subtotal) + discount;
+
+  useEffect(() => {
+    if (maxRewardPoints < MIN_REWARD_REDEMPTION) setUseRewardPoints(false);
+  }, [maxRewardPoints]);
 
   const address: Omit<Address, "id" | "label" | "isDefault"> = useMemo(() => {
     if (addrChoice !== NEW) {
@@ -128,7 +148,6 @@ export default function CheckoutPage() {
     if (subtotal >= settings.freeShippingThreshold || subtotal === 0) return 0;
     return address.district === "Dhaka" ? settings.shippingFee : OUTSIDE_SHIPPING;
   }, [subtotal, address.district, settings.freeShippingThreshold, settings.shippingFee]);
-  const discount = applied?.discount ?? 0;
   const total = Math.max(0, subtotal - discount) + shipping;
 
   const validateCoupon = async (code: string, silent = false) => {
@@ -248,9 +267,11 @@ export default function CheckoutPage() {
       const order = await services.orders.create({
         userId: user.id, items, subtotal, shipping, discount, total,
         ...(applied ? { couponCode: applied.code } : {}),
+        rewardPointsRedeemed,
         paymentMethod: payment, address: orderAddress,
         otpToken: otpState.token, // the server must re-verify this token against address.phone
       });
+      await refresh();
       clearCart();
       sessionStorage.removeItem(COUPON_KEY);
       toast.success("Order placed successfully!");
@@ -338,7 +359,17 @@ export default function CheckoutPage() {
               {addrChoice === NEW && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Full name" id="co-name" icon={UserRound}><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
-                  <Field label="Phone number" id="co-phone" icon={Phone}><Input id="co-phone" type="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={(e) => set("phone", e.target.value)} required autoComplete="tel" /></Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Phone number" id="co-phone" icon={Phone}>
+                      <OtpVerifier
+                        id="co-phone"
+                        phone={address.phone}
+                        verified={phoneVerified}
+                        onVerified={(token) => setOtpState({ phone: normalizePhone(address.phone), token })}
+                        onPhoneChange={(phone) => set("phone", phone)}
+                      />
+                    </Field>
+                  </div>
                   <Field label="District" id="co-district" icon={MapPin}>
                     <Select value={form.district} onValueChange={(v) => set("district", v)}>
                       <SelectTrigger id="co-district"><SelectValue /></SelectTrigger>
@@ -355,14 +386,14 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* Mobile number verification (OTP) */}
-              <div className="mt-5">
+              {addrChoice !== NEW && <div className="mt-5">
+                <p className="mb-2 text-sm font-medium">Verify your mobile number</p>
                 <OtpVerifier
                   phone={address.phone}
                   verified={phoneVerified}
                   onVerified={(token) => setOtpState({ phone: normalizePhone(address.phone), token })}
                 />
-              </div>
+              </div>}
 
               <p className="mt-5 text-xs text-muted-foreground">{settings.deliveryEstimate}. Delivery inside Dhaka {formatTk(settings.shippingFee)}, outside Dhaka {formatTk(OUTSIDE_SHIPPING)}; free over {formatTk(settings.freeShippingThreshold)}.</p>
             </section>
@@ -508,6 +539,38 @@ export default function CheckoutPage() {
               </ul>
             )}
 
+            <div className="mt-4 rounded-md border border-accent/30 bg-accent/5 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-accent">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/10"><Gift size={15} /></span>
+                {user ? `আপনি অর্জন করবেন ${rewardPointsEarned} পয়েন্ট` : `পয়েন্ট অর্জন করতে সাইন ইন করুন`}
+              </div>
+              <p className="mt-1 pl-9 text-xs text-muted-foreground">Earn 2 points per ৳100 spent. Points expire after 12 months without activity.</p>
+            </div>
+
+            {user && (
+              <div className="mt-3 rounded-md border border-border p-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={useRewardPoints && maxRewardPoints >= MIN_REWARD_REDEMPTION}
+                    onCheckedChange={(checked) => setUseRewardPoints(!!checked)}
+                    disabled={maxRewardPoints < MIN_REWARD_REDEMPTION}
+                  />
+                  <span>
+                    <span className="block font-medium">Use reward points</span>
+                    <span className="text-xs text-muted-foreground">
+                      {rewardsEligible
+                        ? `${user.rewardPoints} available · use up to ${maxRewardPoints} points (30% of subtotal)`
+                        : "Points cannot be used on flash-sale items or books discounted by 30% or more."}
+                    </span>
+                  </span>
+                </label>
+                {rewardsEligible && maxRewardPoints < MIN_REWARD_REDEMPTION && user.rewardPoints >= MIN_REWARD_REDEMPTION && (
+                  <p className="mt-2 pl-6 text-xs text-muted-foreground">The order subtotal is too low to redeem the minimum 50 points.</p>
+                )}
+              </div>
+            )}
+
             <div className="mt-4 border-t border-border pt-4">
               {applied ? (
                 <div className="flex items-center justify-between rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-sm">
@@ -524,7 +587,8 @@ export default function CheckoutPage() {
 
             <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
               <Row label="Subtotal" value={formatTk(subtotal)} />
-              {applied && <Row label={`Coupon (${applied.code})`} value={`- ${formatTk(discount)}`} tone="primary" />}
+              {applied && <Row label={`Coupon (${applied.code})`} value={`- ${formatTk(couponDiscount)}`} tone="primary" />}
+              {rewardPointsRedeemed > 0 && <Row label={`Reward points (${rewardPointsRedeemed})`} value={`- ${formatTk(rewardPointsRedeemed)}`} tone="primary" />}
               <Row label={`Delivery (${address.district})`} value={shipping === 0 ? "Free" : formatTk(shipping)} />
               <div className="border-t border-border pt-3"><Row label="Total" value={formatTk(total)} bold /></div>
             </dl>
@@ -533,10 +597,11 @@ export default function CheckoutPage() {
               <p className="mt-4 text-center text-sm text-destructive">Please verify your mobile number first</p>
             )}
             {step === 2 && user ? (
-              <Button type="submit" size="lg" className="mt-5 w-full" disabled={placing || resolving || !phoneVerified}>{placing ? "Placing order…" : `Place order · ${formatTk(total)}`}</Button>
+              <Button type="submit" size="lg" className="mt-5 w-full" disabled={placing || resolving || !phoneVerified}>{placing ? "অর্ডার করা হচ্ছে…" : `অর্ডার নিশ্চিত করুন · ${formatTk(total)}`}</Button>
             ) : step < 2 ? (
-              <Button type="button" size="lg" className="mt-5 w-full" onClick={next}>Continue</Button>
+              <Button type="button" size="lg" className="mt-5 w-full" onClick={next}>অর্ডার নিশ্চিত করুন · {formatTk(total)}</Button>
             ) : <p className="mt-5 text-center text-sm text-muted-foreground">Sign in to continue and place your order.</p>}
+            <p className="mt-3 text-center text-xs font-medium text-accent">You are saving {formatTk(savings)}</p>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck size={13} className="text-accent" /> Your details are sent securely</p>
           </div>
         </div>

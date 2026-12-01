@@ -7,6 +7,12 @@ import { OUTSIDE_SHIPPING } from "@/lib/constants";
 import { orderInclude, toOrder } from "@/lib/mappers";
 import { prismaRepositories } from "@/services/prisma-repositories";
 import { fail, handle, isUuid, ok, readJson, str } from "@/lib/api-route";
+import {
+  calculateEarnedRewardPoints,
+  isRewardRedemptionEligible,
+  maximumRedeemableRewardPoints,
+  MIN_REWARD_REDEMPTION,
+} from "@/lib/rewards";
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
 import {
@@ -110,16 +116,36 @@ export const POST = handle(async (request: Request) => {
   const { freeShippingThreshold, shippingFee } = await getShippingRules();
   const shipping =
   subtotal >= freeShippingThreshold ? 0 : address.district === "Dhaka" ? shippingFee : OUTSIDE_SHIPPING;
-  let discount = 0;
+  let couponDiscount = 0;
   let couponCode: string | null = null;
   const couponInput = str(body.couponCode, 60);
   if (couponInput) {
     const result = await evaluateCoupon(couponInput, subtotal);
     if (!result.ok) return fail(result.message, 400);
-    discount = result.discount;
+    couponDiscount = result.discount;
     couponCode = result.code ?? null;
   }
+  const rewardPointsRedeemed = body.rewardPointsRedeemed === undefined ? 0 : Number(body.rewardPointsRedeemed);
+  if (!Number.isSafeInteger(rewardPointsRedeemed) || rewardPointsRedeemed < 0) {
+    return fail("The reward points amount is invalid", 400);
+  }
+  if (rewardPointsRedeemed > 0) {
+    if (rewardPointsRedeemed < MIN_REWARD_REDEMPTION) {
+      return fail(`At least ${MIN_REWARD_REDEMPTION} points are required to redeem rewards`, 400);
+    }
+    if (rewardPointsRedeemed > user.rewardPoints) {
+      return fail("You do not have enough reward points", 400);
+    }
+    if (rewardPointsRedeemed > maximumRedeemableRewardPoints(user.rewardPoints, subtotal)) {
+      return fail("Reward redemption cannot exceed 30% of the item subtotal", 400);
+    }
+    if (priced.some((line) => !isRewardRedemptionEligible(line.book, line.variant?.id))) {
+      return fail("Reward points cannot be redeemed on flash-sale items or items discounted by 30% or more", 400);
+    }
+  }
+  const discount = couponDiscount + rewardPointsRedeemed;
   const total = Math.max(0, subtotal - discount) + shipping;
+  const rewardPointsEarned = calculateEarnedRewardPoints(subtotal - couponDiscount - rewardPointsRedeemed);
 
   // 3. Reserve stock and create the order in one transaction
   try {
@@ -134,6 +160,16 @@ export const POST = handle(async (request: Request) => {
             WHERE "productId" = ${l.book.id}::uuid AND "quantity" - "reserved" >= ${l.qty}::int`;
         if (updated === 0) throw new OrderError(`"${l.book.title}" does not have enough stock`);
       }
+      if (rewardPointsRedeemed > 0) {
+        const debited = await tx.user.updateMany({
+          where: { id: user.id, rewardPoints: { gte: rewardPointsRedeemed } },
+          data: {
+            rewardPoints: { decrement: rewardPointsRedeemed },
+            rewardPointsLastActivityAt: new Date(),
+          },
+        });
+        if (debited.count !== 1) throw new OrderError("Your reward points changed. Please refresh checkout and try again.");
+      }
       const created = await tx.order.create({
         data: {
           userId: user.id,
@@ -141,6 +177,8 @@ export const POST = handle(async (request: Request) => {
           subtotal,
           shipping,
           discount,
+          rewardPointsRedeemed,
+          rewardPointsEarned,
           total,
           couponCode,
           paymentMethod,

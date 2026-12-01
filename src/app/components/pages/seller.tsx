@@ -469,7 +469,8 @@ export function OrdersTable({ orders, loading, onRefetch, allowStatus }: { order
   return (
     <DataTable head={["Order", "Date", "Customer", "Items", "Total", allowStatus ? "Status" : "Status"]} minWidth={720}>
       {orders.map((o) => {
-        const final = o.status === "delivered" || o.status === "cancelled";
+        const final = o.status === "cancelled" || o.status === "returned";
+        const canUpdate = !final && (o.status !== "delivered" || allowStatus);
         return (
           <tr key={o.id}>
             <td className="font-mono text-xs font-medium">{o.id}</td>
@@ -478,11 +479,11 @@ export function OrdersTable({ orders, loading, onRefetch, allowStatus }: { order
             <td className="tabular-nums">{o.items.reduce((s, i) => s + i.quantity, 0)}</td>
             <td className="tabular-nums font-medium">{formatTk(o.total)}</td>
             <td className="text-right">
-              {allowStatus && !final ? (
+              {allowStatus && canUpdate ? (
                 <Select value={o.status} disabled={busy === o.id} onValueChange={(v) => setStatus(o, v as OrderStatus)}>
                   <SelectTrigger className="ml-auto h-8 w-[160px] capitalize" aria-label={`Status for ${o.id}`}><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {FLOW.map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
+                    {(o.status === "delivered" ? ["delivered", "returned"] as const : FLOW).map((s) => <SelectItem key={s} value={s} className="capitalize">{s.replace(/_/g, " ")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               ) : <Pill tone={orderTone(o.status)}>{o.status.replace(/_/g, " ")}</Pill>}
