@@ -160,7 +160,7 @@ export function QuickViewModal() {
               {/* Summary for the selected format */}
               <div className="mt-5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-display text-2xl font-semibold tabular-nums lining-nums text-destructive">{formatTk(price)}</span>
+                  <span className="font-display text-2xl font-semibold tabular-nums lining-nums text-primary">{formatTk(price)}</span>
                   {savings > 0 && (
                     <>
                       <span className="text-2xl tabular-nums lining-nums text-muted-foreground line-through">{formatTk(oldPrice)}</span>
