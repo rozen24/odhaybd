@@ -2,8 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { requireRole } from "@/lib/guards";
 import { evaluateCoupon } from "@/lib/coupons";
-import { getShippingRules } from "@/lib/settings";
-import { OUTSIDE_SHIPPING } from "@/lib/constants";
+import { getDeliveryShippingFee } from "@/lib/constants";
 import { orderInclude, toOrder } from "@/lib/mappers";
 import { prismaRepositories } from "@/services/prisma-repositories";
 import { fail, handle, isUuid, ok, readJson, str } from "@/lib/api-route";
@@ -113,9 +112,7 @@ export const POST = handle(async (request: Request) => {
   }));
   const subtotal = priced.reduce((s, l) => s + l.price * l.qty, 0);
 
-  const { freeShippingThreshold, shippingFee } = await getShippingRules();
-  const shipping =
-  subtotal >= freeShippingThreshold ? 0 : address.district === "Dhaka" ? shippingFee : OUTSIDE_SHIPPING;
+  const shipping = subtotal === 0 ? 0 : getDeliveryShippingFee(address.district, address.area);
   let couponDiscount = 0;
   let couponCode: string | null = null;
   const couponInput = str(body.couponCode, 60);

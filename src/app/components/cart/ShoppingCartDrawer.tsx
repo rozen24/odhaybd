@@ -77,20 +77,21 @@ export function ShoppingCartDrawer() {
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto">
-          {/* Free shipping progress */}
-          <div className="border-b border-border bg-secondary/40 px-5 py-3">
-            <div className="mb-2 flex items-center gap-2 text-xs">
-              <Truck size={14} className={cn(toFree === 0 ? "text-accent" : "text-muted-foreground")} />
-              {toFree === 0 ? (
-                <span className="font-medium text-accent">You're eligible for free shipping!</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Add <span className="font-semibold text-foreground tabular-nums">{formatTk(toFree)}</span> more for free shipping
-                </span>
-              )}
+          {settings.freeShippingThreshold > 0 && (
+            <div className="border-b border-border bg-secondary/40 px-5 py-3">
+              <div className="mb-2 flex items-center gap-2 text-xs">
+                <Truck size={14} className={cn(toFree === 0 ? "text-accent" : "text-muted-foreground")} />
+                {toFree === 0 ? (
+                  <span className="font-medium text-accent">You're eligible for free shipping!</span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    Add <span className="font-semibold text-foreground tabular-nums">{formatTk(toFree)}</span> more for free shipping
+                  </span>
+                )}
+              </div>
+              <Progress value={freeProgress} className="h-1.5" />
             </div>
-            <Progress value={freeProgress} className="h-1.5" />
-          </div>
+          )}
 
           {/* Cart items */}
           {lines.length === 0 ? (

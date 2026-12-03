@@ -42,7 +42,7 @@ const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashP
   const resolving = cart.length > 0 && lines.length < cart.length;
   const subtotal = lines.reduce((s, l) => s + priceOf(l.book) * l.item.qty, 0);
   const savings = lines.reduce((s, l) => s + Math.max(0, (variantOf(l.book, l.item.variantId)?.oldPrice || l.book.oldPrice) - priceOf(l.book, l.item.variantId)) * l.item.qty, 0);
-  const shipping = subtotal >= settings.freeShippingThreshold || subtotal === 0 ? 0 : settings.shippingFee;
+  const shipping = subtotal === 0 ? 0 : settings.freeShippingThreshold > 0 && subtotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
   const discount = applied?.discount ?? 0;
   const total = Math.max(0, subtotal - discount) + shipping;
   const toFree = Math.max(0, settings.freeShippingThreshold - subtotal);
@@ -80,14 +80,16 @@ const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashP
       <PageHeader crumbs={[{ label: "Home", to: "/" }, { label: "Cart" }]} eyebrow="Your basket" title="Shopping cart" description={`${cart.reduce((n, c) => n + c.qty, 0)} items`} />
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <div>
-          <div className="mb-4 rounded-lg border border-border bg-card p-4">
-            {toFree > 0 ? (
-              <p className="flex items-center gap-2 text-sm"><Truck size={16} className="text-accent" /> Add <span className="font-semibold tabular-nums">{formatTk(toFree)}</span> more for free delivery</p>
-            ) : (
-              <p className="flex items-center gap-2 text-sm font-medium text-accent"><Truck size={16} /> You've unlocked free delivery</p>
-            )}
-            <Progress value={Math.min(100, (subtotal / settings.freeShippingThreshold) * 100)} className="mt-3 h-1.5" aria-label="Progress to free delivery" />
-          </div>
+          {settings.freeShippingThreshold > 0 && (
+            <div className="mb-4 rounded-lg border border-border bg-card p-4">
+              {toFree > 0 ? (
+                <p className="flex items-center gap-2 text-sm"><Truck size={16} className="text-accent" /> Add <span className="font-semibold tabular-nums">{formatTk(toFree)}</span> more for free delivery</p>
+              ) : (
+                <p className="flex items-center gap-2 text-sm font-medium text-accent"><Truck size={16} /> You've unlocked free delivery</p>
+              )}
+              <Progress value={Math.min(100, (subtotal / settings.freeShippingThreshold) * 100)} className="mt-3 h-1.5" aria-label="Progress to free delivery" />
+            </div>
+          )}
 
           {resolving && lines.length === 0 ? <PanelSkeleton rows={cart.length} /> : (
             <ul className="divide-y divide-border rounded-lg border border-border bg-card">

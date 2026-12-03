@@ -19,7 +19,7 @@ import { useStoreSettings } from "../product/useStoreSettings";
 import { COUPON_KEY, Row } from "./commerce";
 import { OtpVerifier, normalizePhone, isValidBdPhone } from "../checkout/OtpVerifier";
 import { formatTk } from "../../../lib/format";
-import { DISTRICTS, PAYMENT_METHODS, OUTSIDE_SHIPPING } from "../../../lib/constants";
+import { DISTRICTS, DHAKA_CITY_AREAS, PAYMENT_METHODS, getDeliveryShippingFee } from "../../../lib/constants";
 import {
   calculateEarnedRewardPoints,
   isRewardRedemptionEligible,
@@ -145,9 +145,9 @@ export default function CheckoutPage() {
   const phoneVerified = !!otpState && otpState.phone === normalizePhone(address.phone);
 
   const shipping = useMemo(() => {
-    if (subtotal >= settings.freeShippingThreshold || subtotal === 0) return 0;
-    return address.district === "Dhaka" ? settings.shippingFee : OUTSIDE_SHIPPING;
-  }, [subtotal, address.district, settings.freeShippingThreshold, settings.shippingFee]);
+    if (subtotal === 0) return 0;
+    return getDeliveryShippingFee(address.district, address.area);
+  }, [subtotal, address.district, address.area]);
   const total = Math.max(0, subtotal - discount) + shipping;
 
   const validateCoupon = async (code: string, silent = false) => {
@@ -373,12 +373,27 @@ export default function CheckoutPage() {
                     <Field label="Full name" id="co-name" icon={UserRound}><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
                   </div>
                   <Field label="District" id="co-district" icon={MapPin}>
-                    <Select value={form.district} onValueChange={(v) => set("district", v)}>
+                    <Select value={form.district} onValueChange={(v) => {
+                      set("district", v);
+                      set("area", "");
+                    }}>
                       <SelectTrigger id="co-district"><SelectValue /></SelectTrigger>
                       <SelectContent>{DISTRICTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
                     </Select>
                   </Field>
-                  <Field label="Area / Thana" id="co-area" icon={Building2}><Input id="co-area" value={form.area} onChange={(e) => set("area", e.target.value)} required /></Field>
+                  {form.district === "Dhaka" ? (
+                    <Field label="Area / Thana" id="co-area" icon={Building2}>
+                      <Select value={form.area} onValueChange={(v) => set("area", v)}>
+                        <SelectTrigger id="co-area"><SelectValue placeholder="Select your thana" /></SelectTrigger>
+                        <SelectContent>
+                          {DHAKA_CITY_AREAS.map((area) => <SelectItem key={area} value={area}>{area}</SelectItem>)}
+                          <SelectItem value="Other Dhaka Area">Other area in Dhaka</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  ) : (
+                    <Field label="Area / Thana" id="co-area" icon={Building2}><Input id="co-area" value={form.area} onChange={(e) => set("area", e.target.value)} required /></Field>
+                  )}
                   <div className="sm:col-span-2"><Field label="Street address" id="co-street" icon={MapPin}><Input id="co-street" value={form.street} onChange={(e) => set("street", e.target.value)} required autoComplete="street-address" /></Field></div>
                   {user && (
                     <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -397,7 +412,7 @@ export default function CheckoutPage() {
                 />
               </div>}
 
-              <p className="mt-5 text-xs text-muted-foreground">{settings.deliveryEstimate}. Delivery inside Dhaka {formatTk(settings.shippingFee)}, outside Dhaka {formatTk(OUTSIDE_SHIPPING)}; free over {formatTk(settings.freeShippingThreshold)}.</p>
+              <p className="mt-5 text-xs text-muted-foreground">{settings.deliveryEstimate}. Inside Dhaka City: ৳60. Outside Dhaka City: ৳120. Outside Dhaka District: ৳180.</p>
             </section>
           )}
 

@@ -11,8 +11,8 @@ export function useStoreSettings() {
   const s = q.data ?? {};
   return {
     loading: q.loading,
-    shippingFee: typeof s.shippingFee === "number" ? s.shippingFee : DHAKA_SHIPPING,
-    freeShippingThreshold: typeof s.freeShippingThreshold === "number" ? s.freeShippingThreshold : FREE_SHIPPING_THRESHOLD,
+    shippingFee: DHAKA_SHIPPING,
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
     deliveryEstimate: s.deliveryEstimate?.trim() || "Delivered in 2–5 working days across Bangladesh",
     raw: s,
   };

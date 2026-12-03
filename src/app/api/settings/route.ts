@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { seedSettings } from "@/services/seed";
 import { fail, handle, ok, readJson, str } from "@/lib/api-route";
 import { getSessionUser } from "@/lib/auth";
+import { DHAKA_SHIPPING } from "@/lib/constants";
 
 // Settings live in the StoreSetting key/value table under the key "store".
 // Anything not stored yet falls back to the defaults in services/seed.
@@ -14,7 +15,7 @@ async function readSettings() {
     row && typeof row.value === "object" && row.value !== null && !Array.isArray(row.value)
       ? (row.value as Record<string, unknown>)
       : {};
-  return { ...seedSettings, ...stored };
+  return { ...seedSettings, ...stored, shippingFee: DHAKA_SHIPPING, freeShippingThreshold: 0 };
 }
 
 export const GET = handle(async () => {
@@ -60,8 +61,8 @@ export const PUT = handle(async (request: Request) => {
     supportEmail: str(body.supportEmail, 254),
     announcement: str(body.announcement, 300),
     deliveryEstimate: str(body.deliveryEstimate, 120),
-    shippingFee: num(body.shippingFee),
-    freeShippingThreshold: num(body.freeShippingThreshold),
+    shippingFee: DHAKA_SHIPPING,
+    freeShippingThreshold: 0,
     popularSearches,
     homeSections,
   };

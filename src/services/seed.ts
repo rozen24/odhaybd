@@ -152,13 +152,13 @@ export const seedBlog: BlogPost[] = [
 export const seedCmsPages: CmsPage[] = [
   { slug: "about", title: "About Boierpata", body: "Boierpata is Bangladesh's book universe — a place where readers discover, explore, and celebrate books of every kind.\n\nWe partner with publishers and sellers across the country to bring you an unmatched catalogue at fair prices, delivered to your doorstep.\n\nOur mission is simple: to make great books accessible to everyone." },
   { slug: "contact", title: "Contact Us", body: "We'd love to hear from you.\n\nEmail: support@boierpata.com\nPhone: +880 1700-000000\nAddress: 123 Book Street, Dhaka 1205, Bangladesh\n\nOur support team is available from 9am to 9pm, seven days a week." },
-  { slug: "shipping-returns", title: "Shipping & Returns", body: "We deliver nationwide within 2–5 business days.\n\nShipping inside Dhaka is ৳60, and ৳120 outside Dhaka. Orders over ৳1000 ship free.\n\nBooks can be returned within 7 days of delivery if they arrive damaged or incorrect." },
+  { slug: "shipping-returns", title: "Shipping & Returns", body: "We deliver nationwide within 2–5 business days.\n\nDelivery is ৳60 inside Dhaka City, ৳120 outside Dhaka City, and ৳180 outside Dhaka District.\n\nBooks can be returned within 7 days of delivery if they arrive damaged or incorrect." },
   { slug: "privacy", title: "Privacy Policy", body: "Your privacy matters to us.\n\nWe collect only the information needed to process your orders and improve your experience.\n\nWe never sell your data to third parties." },
 ];
 
 export const seedSettings = {
   siteName: "Boierpata",
   currency: "BDT",
-  freeShippingThreshold: 1000,
+  freeShippingThreshold: 0,
   supportEmail: "support@boierpata.com",
 };

@@ -15,8 +15,7 @@ async function getStoreSettings(): Promise<Record<string, unknown>> {
 export async function getShippingRules() {
   const s = await getStoreSettings();
   return {
-    shippingFee: typeof s.shippingFee === "number" ? s.shippingFee : DHAKA_SHIPPING,
-    freeShippingThreshold:
-      typeof s.freeShippingThreshold === "number" ? s.freeShippingThreshold : FREE_SHIPPING_THRESHOLD,
+    shippingFee: DHAKA_SHIPPING,
+    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
   };
 }

@@ -88,7 +88,7 @@ export default function ProductDetailsPage() {
   const lowStock = !outOfStock && stock <= 5;
   const maxQty = Math.max(1, Math.min(stock, MAX_QTY));
   const safeQty = Math.min(qty, maxQty);
-  const freeShip = price * safeQty >= settings.freeShippingThreshold;
+  const freeShip = settings.freeShippingThreshold > 0 && price * safeQty >= settings.freeShippingThreshold;
 
   const flashEndsAt =
     book.flashSale && (variant ? variant.flashPrice != null : true) && new Date(book.flashSale.endsAt).getTime() > Date.now()
@@ -508,7 +508,7 @@ function DeliveryInfo({ estimate, threshold, fee, freeShip }: { estimate: string
       <li className="flex gap-3"><Truck size={17} className="mt-0.5 shrink-0 text-accent" /><span>{estimate}</span></li>
       <li className="flex gap-3">
         <BadgeCheck size={17} className="mt-0.5 shrink-0 text-accent" />
-        <span>{freeShip ? "This order qualifies for free delivery" : <>Free delivery on orders over <span className="tabular-nums">{formatTk(threshold)}</span>, otherwise from <span className="tabular-nums">{formatTk(fee)}</span></>}</span>
+        <span>{freeShip ? "This order qualifies for free delivery" : threshold > 0 ? <>Free delivery on orders over <span className="tabular-nums">{formatTk(threshold)}</span>, otherwise from <span className="tabular-nums">{formatTk(fee)}</span></> : <>Delivery: ৳60 inside Dhaka City, ৳120 outside Dhaka City, ৳180 outside Dhaka District</>}</span>
       </li>
       <li className="flex gap-3"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-accent" /><span>100% authentic books</span></li>
       <li className="flex gap-3"><RotateCcw size={17} className="mt-0.5 shrink-0 text-accent" /><span>Easy 7-day returns on damaged items</span></li>

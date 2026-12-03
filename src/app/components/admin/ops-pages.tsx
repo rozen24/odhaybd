@@ -353,8 +353,8 @@ export function AdminSettings() {
 
       <Panel title="Shipping">
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1.5"><Label>Shipping fee (৳)</Label><Input type="number" min={0} value={form.shippingFee ?? 0} onChange={(e) => set("shippingFee", Number(e.target.value))} /></div>
-          <div className="space-y-1.5"><Label>Free shipping over (৳)</Label><Input type="number" min={0} value={form.freeShippingThreshold ?? 0} onChange={(e) => set("freeShippingThreshold", Number(e.target.value))} /></div>
+          <div className="space-y-1.5"><Label>Inside Dhaka City shipping fee (৳)</Label><Input type="number" value={60} disabled /></div>
+          <div className="space-y-1.5"><Label>Outside Dhaka City / District fees (৳)</Label><Input value="120 / 180" disabled /></div>
           <div className="space-y-1.5"><Label>Delivery estimate</Label><Input value={form.deliveryEstimate ?? ""} onChange={(e) => set("deliveryEstimate", e.target.value)} placeholder="2–4 days in Dhaka" /></div>
         </div>
       </Panel>
