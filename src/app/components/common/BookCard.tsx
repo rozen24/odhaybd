@@ -3,9 +3,10 @@
 //
 // Hover animations are plain CSS, injected once into <head> by this file:
 //  - card lifts 4px
-//  - cover image zooms in slightly
+//  - cover image zooms in very slowly (1.18x over 1.6s)
 //  - wishlist / compare icons slide in from the right
-//  - quick view + qty stepper + add to cart rise from the bottom over a scrim
+//  - quick view + qty stepper + add to cart drop in from the top, centered
+//    over a scrim
 
 import { useState } from "react";
 import { Link } from "@/lib/navigation";
@@ -23,6 +24,18 @@ import { cn } from "../ui/utils";
 import type { Book } from "../../../types";
 
 const MAX_QTY = 10;
+
+// 16-point starburst outline used to clip the discount badge.
+const BURST_CLIP = (() => {
+  const points = 16;
+  const pts: string[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? 50 : 42;
+    const a = (Math.PI * i) / points - Math.PI / 2;
+    pts.push(`${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`);
+  }
+  return `polygon(${pts.join(",")})`;
+})();
 
 const BOOK_CARD_CSS = `
 /* Card lift */
@@ -43,22 +56,22 @@ const BOOK_CARD_CSS = `
     0 0 0 1px rgb(0 0 0 / 0.1);
 }
 
-/* Cover image: gentle zoom */
+/* Cover image: very slow, bigger zoom */
 .book-card .book-card__img {
   display: block;
   width: 100%;
   height: 100%;
   transform: scale(1);
   transform-origin: center;
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 1.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-.book-card:hover .book-card__img { transform: scale(1.05); }
+.book-card:hover .book-card__img { transform: scale(1.18); }
 
-/* Bottom scrim so the pills stay readable on any cover */
+/* Scrim: dims the whole cover so the centered buttons stay readable */
 .book-card .book-card__scrim {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease;
 }
 .book-card:hover .book-card__scrim,
 .book-card:focus-within .book-card__scrim { opacity: 1; }
@@ -82,19 +95,23 @@ const BOOK_CARD_CSS = `
 .book-card:hover .book-card__icon-btn:hover { transform: scale(1.08); transition-delay: 0ms; }
 .book-card:hover .book-card__icon-btn:active { transform: scale(0.95); }
 
-/* CTA group: rises from the bottom */
-.book-card .book-card__cta {
+/* CTA group: centered, each button drops in from the top */
+.book-card .book-card__cta { pointer-events: none; }
+.book-card .book-card__cta > * {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(12px);
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transform: translateY(-18px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
-.book-card:hover .book-card__cta,
-.book-card:focus-within .book-card__cta {
+.book-card:hover .book-card__cta > *,
+.book-card:focus-within .book-card__cta > * {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
+/* Stagger: Quick view first, then Add to cart */
+.book-card:hover .book-card__cta > :nth-child(2),
+.book-card:focus-within .book-card__cta > :nth-child(2) { transition-delay: 90ms; }
 
 /* Label <-> icon swap used by Quick view and Add to cart */
 .book-card__swap { position: relative; overflow: hidden; }
@@ -113,13 +130,16 @@ const BOOK_CARD_CSS = `
 .book-card__swap:hover .book-card__swap-icon,
 .book-card__swap:focus-visible .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
 
-/* Touch screens: no hover, so everything is visible and icon-only */
+/* Touch screens: no hover, so everything is visible, icon-only, at the bottom */
 @media (hover: none) {
-  .book-card .book-card__scrim,
-  .book-card .book-card__icon-btn,
-  .book-card .book-card__cta { opacity: 1; transform: none; }
-  .book-card .book-card__actions,
-  .book-card .book-card__cta { pointer-events: auto; }
+  .book-card .book-card__icon-btn { opacity: 1; transform: none; }
+  .book-card .book-card__scrim {
+    opacity: 1;
+    background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent 30%) !important;
+  }
+  .book-card .book-card__cta { justify-content: flex-end; padding-bottom: 0.75rem; }
+  .book-card .book-card__cta > * { opacity: 1; transform: none; pointer-events: auto; }
+  .book-card .book-card__actions { pointer-events: auto; }
   .book-card__swap-label { opacity: 0; transform: translateY(-100%); }
   .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
   /* Full cards already have a big Add to cart button underneath */
@@ -133,7 +153,7 @@ const BOOK_CARD_CSS = `
   .book-card .book-card__img,
   .book-card .book-card__scrim,
   .book-card .book-card__icon-btn,
-  .book-card .book-card__cta,
+  .book-card .book-card__cta > *,
   .book-card__swap-label,
   .book-card__swap-icon { transition: none !important; }
   .book-card:hover { transform: none; }
@@ -194,7 +214,7 @@ export function BookCard({
   const wished = inWishlist(book.id);
   const compared = inCompare(book.id);
 
-  // Discount ribbon + at most two label ribbons, so the cover never gets crowded.
+  // Discount badge + at most two label ribbons, so the cover never gets crowded.
   const tags: { label: string; cls: string }[] = [];
   if (badge) tags.push({ label: badge, cls: "bg-accent text-accent-foreground" });
   if ((book.flashSale || activeVariant?.flashPrice) && !priceOverride) tags.push({ label: "Flash", cls: "bg-foreground text-background" });
@@ -217,7 +237,21 @@ export function BookCard({
 
           {/* Ribbons */}
           <div className="pointer-events-none absolute left-0 top-2 flex flex-col items-start gap-1">
-            {pct > 0 && <span className="rounded-r bg-primary px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground">-{pct}%</span>}
+            {pct > 0 && (
+              <span
+                className={cn(
+                  "ml-2 flex flex-col items-center justify-center bg-primary leading-none text-primary-foreground",
+                  compact ? "h-10 w-10" : "h-12 w-12",
+                )}
+                style={{ clipPath: BURST_CLIP }}
+                aria-label={`${pct}% off`}
+              >
+                <span className={cn("font-extrabold tabular-nums", compact ? "text-[11px]" : "text-[13px]")}>
+                  {String(pct).padStart(2, "0")}%
+                </span>
+                <span className={cn("mt-0.5 font-bold tracking-wide", compact ? "text-[8px]" : "text-[9px]")}>OFF</span>
+              </span>
+            )}
             {tags.slice(0, 2).map((t) => (
               <span key={t.label} className={cn("rounded-r px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide", t.cls)}>{t.label}</span>
             ))}
@@ -254,9 +288,9 @@ export function BookCard({
             </Tooltip>
           </div>
 
-          {/* Bottom scrim + CTA group */}
-          <div className="book-card__scrim pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 to-transparent" />
-          <div className="book-card__cta absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-2">
+          {/* Scrim + centered CTA group */}
+          <div className="book-card__scrim pointer-events-none absolute inset-0 bg-black/40" />
+          <div className="book-card__cta absolute inset-0 flex flex-col items-center justify-center gap-2 px-2">
             <button
               type="button"
               aria-label="Quick view"

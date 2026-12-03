@@ -4,14 +4,20 @@ import { useEffect } from "react";
 import { useStore } from "../../contexts/StoreContext";
 
 const COLORS = [
-  "#2f6bff", // blue
-  "#e8203a", // red
-  "#ffd400", // yellow
-  "#7bc043", // green
-  "#7c4dff", // purple
-  "#ff8ac0", // pink
-  "#ff8a1f", // orange
-  "#8fd3f4", // light blue
+  // light shades
+  "#bcd4ff", // pale blue
+  "#ffc2cb", // pale rose
+  "#fff2a8", // pale yellow
+  "#cdeeb3", // pale green
+  "#d9ccff", // pale purple
+  // deeper shades
+  "#5b8def", // medium blue
+  "#f0607a", // coral red
+  "#f5c518", // golden yellow
+  "#4fae7a", // green
+  "#8b6cf0", // violet
+  "#ff8fb8", // pink
+  "#ff9a3d", // orange
 ];
 
 // Seeded generator: varied looking, but identical on every render
@@ -29,8 +35,8 @@ const RAIN_SPREAD_MS = 1200; // how long new pieces keep starting to fall
 
 const confetti = Array.from({ length: 360 }, (_, i) => {
   const isSquare = rand() > 0.55;
-  const w = 6 + Math.round(rand() * 8); // 6-14px
-  const h = isSquare ? w : 5 + Math.round(rand() * 6); // 5-11px
+  const w = 12 + Math.round(rand() * 14); // 12-26px
+  const h = isSquare ? w : 9 + Math.round(rand() * 10); // 9-19px
   const dir = rand() > 0.5 ? 1 : -1;
   return {
     id: i,
@@ -106,6 +112,9 @@ export function CartCelebration() {
                 width: p.width,
                 height: p.height,
                 backgroundColor: p.color,
+                borderRadius: 2,
+                // faint edge so pale pieces stay visible on light backgrounds
+                boxShadow: "0 0 0 1px rgba(0,0,0,0.05), 0 2px 6px rgba(0,0,0,0.10)",
                 ["--rx" as string]: p.rx,
                 ["--ry" as string]: p.ry,
                 ["--rz" as string]: p.rz,

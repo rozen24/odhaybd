@@ -73,7 +73,7 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [addrChoice, setAddrChoice] = useState<string>(def?.id ?? NEW);
   const [form, setForm] = useState({
-    fullName: def?.fullName ?? user?.name ?? "",
+    fullName: def?.fullName ?? user?.name ?? "", 
     phone: def?.phone ?? user?.phone ?? "",
     district: def?.district ?? "Dhaka",
     area: def?.area ?? "",

@@ -39,7 +39,7 @@ export function HeroSection() {
   if (loading) {
     return (
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]" aria-hidden>
-        <div className="h-64 animate-pulse rounded-lg bg-muted md:h-[380px]" />
+        <div className="h-56 animate-pulse rounded-lg bg-muted sm:h-64 md:h-[380px]" />
         <div className="hidden gap-4 lg:grid">
           <div className="animate-pulse rounded-lg bg-muted" />
           <div className="animate-pulse rounded-lg bg-muted" />
@@ -91,7 +91,7 @@ function HeroSlider({ banners }: { banners: Banner[] }) {
 
   return (
     <div
-      className="relative h-72 overflow-hidden rounded-lg bg-accent md:h-[380px]"
+      className="relative h-56 overflow-hidden rounded-lg bg-accent sm:h-64 md:h-[380px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -108,12 +108,12 @@ function HeroSlider({ banners }: { banners: Banner[] }) {
         >
           <BannerArt b={b} />
           {b.imageUrl && <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/30 to-transparent" aria-hidden />}
-          <div className="relative flex h-full max-w-xl flex-col justify-center px-8 text-white md:px-14">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/75">Featured</p>
-            <h2 className="mt-2 font-display text-3xl font-semibold leading-[1.1] tracking-tight text-white md:text-5xl">{b.title}</h2>
-            {b.subtitle && <p className="mt-3 max-w-md text-white/85 md:text-lg">{b.subtitle}</p>}
+          <div className="relative flex h-full max-w-xl flex-col justify-center px-6 pb-6 text-white md:px-14 md:pb-0">
+            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/75 md:text-[11px]">Featured</p>
+            <h2 className="mt-1.5 line-clamp-2 font-display text-2xl font-semibold leading-[1.1] tracking-tight text-white md:mt-2 md:text-5xl">{b.title}</h2>
+            {b.subtitle && <p className="mt-2 line-clamp-2 max-w-md text-sm text-white/85 md:mt-3 md:text-lg">{b.subtitle}</p>}
             <div>
-              <Button asChild className="mt-6 bg-background text-foreground hover:bg-background/90">
+              <Button asChild size="sm" className="mt-4 bg-background text-foreground hover:bg-background/90 md:mt-6 md:h-9 md:px-4">
                 <Link to={b.ctaHref || "/books"}>{b.ctaLabel || "Shop now"}</Link>
               </Button>
             </div>
@@ -122,7 +122,7 @@ function HeroSlider({ banners }: { banners: Banner[] }) {
 
       {n > 1 && (
         <>
-          <div className="absolute bottom-4 left-8 flex gap-2 md:left-14">
+          <div className="absolute bottom-3 left-6 flex gap-2 md:bottom-4 md:left-14">
             {banners.map((x, idx) => (
               <button
                 key={x.id}
@@ -134,11 +134,11 @@ function HeroSlider({ banners }: { banners: Banner[] }) {
               />
             ))}
           </div>
-          <div className="absolute bottom-3 right-3 flex gap-2">
-            <button type="button" aria-label="Previous slide" onClick={() => setI((v) => (v - 1 + n) % n)} className="flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          <div className="absolute bottom-2 right-2 flex gap-2 md:bottom-3 md:right-3">
+            <button type="button" aria-label="Previous slide" onClick={() => setI((v) => (v - 1 + n) % n)} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:h-9 md:w-9">
               <ChevronLeft size={18} />
             </button>
-            <button type="button" aria-label="Next slide" onClick={() => setI((v) => (v + 1) % n)} className="flex h-9 w-9 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <button type="button" aria-label="Next slide" onClick={() => setI((v) => (v + 1) % n)} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/30 text-white hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:h-9 md:w-9">
               <ChevronRight size={18} />
             </button>
           </div>
