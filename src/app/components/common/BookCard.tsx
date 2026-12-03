@@ -5,8 +5,9 @@
 //  - card lifts 4px
 //  - cover image zooms in very slowly (1.18x over 1.6s)
 //  - wishlist / compare icons slide in from the right
-//  - quick view + qty stepper + add to cart drop in from the top, centered
-//    over a scrim
+//  - quick view + qty stepper / add to cart drop in from the top, centered
+//  - desktop: red pill buttons, black on hover
+//  - touch: eye circle + (qty / cart) pill pinned bottom-right
 
 import { useState } from "react";
 import { Link } from "@/lib/navigation";
@@ -67,15 +68,6 @@ const BOOK_CARD_CSS = `
 }
 .book-card:hover .book-card__img { transform: scale(1.18); }
 
-/* Scrim: dims the whole cover so the centered buttons stay readable */
-.book-card .book-card__scrim {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s ease;
-}
-.book-card:hover .book-card__scrim,
-.book-card:focus-within .book-card__scrim { opacity: 1; }
-
 /* Icon buttons: slide in from the right */
 .book-card .book-card__actions { pointer-events: none; }
 .book-card:hover .book-card__actions,
@@ -101,7 +93,7 @@ const BOOK_CARD_CSS = `
   opacity: 0;
   pointer-events: none;
   transform: translateY(-18px);
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transition: opacity 0.4s ease, transform 0.4s ease, background-color 0.2s ease;
 }
 .book-card:hover .book-card__cta > *,
 .book-card:focus-within .book-card__cta > * {
@@ -109,7 +101,7 @@ const BOOK_CARD_CSS = `
   pointer-events: auto;
   transform: translateY(0);
 }
-/* Stagger: Quick view first, then Add to cart */
+/* Stagger: Quick view first, then the qty / Add to cart pill */
 .book-card:hover .book-card__cta > :nth-child(2),
 .book-card:focus-within .book-card__cta > :nth-child(2) { transition-delay: 90ms; }
 
@@ -130,20 +122,36 @@ const BOOK_CARD_CSS = `
 .book-card__swap:hover .book-card__swap-icon,
 .book-card__swap:focus-visible .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
 
-/* Touch screens: no hover, so everything is visible, icon-only, at the bottom */
+/* Touch screens: no hover, so everything is visible, icon-only, bottom-right:
+   eye circle on top, then a (- qty + cart) pill underneath. */
 @media (hover: none) {
   .book-card .book-card__icon-btn { opacity: 1; transform: none; }
-  .book-card .book-card__scrim {
-    opacity: 1;
-    background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent 30%) !important;
-  }
-  .book-card .book-card__cta { justify-content: flex-end; padding-bottom: 0.75rem; }
-  .book-card .book-card__cta > * { opacity: 1; transform: none; pointer-events: auto; }
   .book-card .book-card__actions { pointer-events: auto; }
-  .book-card__swap-label { opacity: 0; transform: translateY(-100%); }
-  .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
-  /* Full cards already have a big Add to cart button underneath */
-  .book-card--full .book-card__add-pill { display: none; }
+
+  .book-card .book-card__cta {
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0.5rem;
+  }
+  .book-card .book-card__cta > * { opacity: 1; transform: none; pointer-events: auto; }
+
+  /* Smaller controls on phones */
+  .book-card .book-card__seg { height: 2.25rem; }
+  .book-card .book-card__step { width: 1.75rem; }
+
+  /* Quick view becomes a round eye button */
+  .book-card .book-card__quick { width: 2.25rem; padding: 0; }
+
+  /* Pill hugs its content instead of stretching */
+  .book-card .book-card__add-pill { width: auto; max-width: none; }
+
+  /* Add to cart becomes a cart icon segment */
+  .book-card .book-card__add-btn { flex: none; width: 2.5rem; padding: 0; }
+
+  /* Icons only, no text labels */
+  .book-card .book-card__swap-label { display: none; }
+  .book-card .book-card__swap-icon { opacity: 1; transform: translate(-50%, -50%); }
 }
 
 /* Reduced motion */
@@ -151,7 +159,6 @@ const BOOK_CARD_CSS = `
   .book-card,
   .book-card .book-card__cover,
   .book-card .book-card__img,
-  .book-card .book-card__scrim,
   .book-card .book-card__icon-btn,
   .book-card .book-card__cta > *,
   .book-card__swap-label,
@@ -263,7 +270,7 @@ export function BookCard({
             </div>
           )}
 
-          {/* Wishlist + compare: white chips so they stay visible on any cover */}
+          {/* Wishlist + compare */}
           <div className="book-card__actions absolute right-2 top-2 flex flex-col gap-1.5">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -288,37 +295,41 @@ export function BookCard({
             </Tooltip>
           </div>
 
-          {/* Scrim + centered CTA group */}
-          <div className="book-card__scrim pointer-events-none absolute inset-0 bg-black/40" />
-          <div className="book-card__cta absolute inset-0 flex flex-col items-center justify-center gap-2 px-2">
+          {/* Centered CTA group (desktop) / bottom-right icons (touch) */}
+          <div className="book-card__cta absolute inset-0 flex flex-col items-center justify-center gap-3 px-2">
             <button
               type="button"
               aria-label="Quick view"
               onClick={() => quickView.open(book)}
-              className="book-card__swap rounded-full bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-lg transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+              className="book-card__swap book-card__quick book-card__seg flex h-10 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground shadow-lg hover:bg-black active:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
               <span className="book-card__swap-label whitespace-nowrap">Quick view</span>
               <Eye className="book-card__swap-icon" size={18} />
             </button>
 
             {!addDisabled && (
-              <div className="book-card__add-pill flex w-full max-w-[220px] items-center gap-1 rounded-full bg-primary p-1 text-primary-foreground shadow-lg">
+              <div className="book-card__add-pill flex w-full max-w-[220px] items-stretch divide-x divide-black/25 overflow-hidden rounded-full bg-primary text-primary-foreground shadow-lg">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   disabled={safeQty <= 1}
                   onClick={() => setQty(Math.max(1, safeQty - 1))}
-                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="book-card__seg book-card__step flex h-10 w-9 shrink-0 items-center justify-center transition-colors hover:bg-black active:bg-black disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Minus size={14} />
                 </button>
-                <span className="min-w-4 text-center text-sm font-semibold tabular-nums" aria-live="polite">{safeQty}</span>
+                <span
+                  className="book-card__seg book-card__step flex h-10 w-9 shrink-0 items-center justify-center text-sm font-semibold tabular-nums"
+                  aria-live="polite"
+                >
+                  {safeQty}
+                </span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
                   disabled={safeQty >= maxQty}
                   onClick={() => setQty(Math.min(maxQty, safeQty + 1))}
-                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="book-card__seg book-card__step flex h-10 w-9 shrink-0 items-center justify-center transition-colors hover:bg-black active:bg-black disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Plus size={14} />
                 </button>
@@ -326,9 +337,9 @@ export function BookCard({
                   type="button"
                   aria-label="Add to cart"
                   onClick={() => { addToCart(book, safeQty, activeVariant); setQty(1); }}
-                  className="book-card__swap h-8 flex-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                  className="book-card__swap book-card__add-btn book-card__seg flex h-10 flex-1 items-center justify-center px-4 text-sm font-semibold transition-colors hover:bg-black active:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
                 >
-                  <span className="book-card__swap-label whitespace-nowrap leading-8">Add to cart</span>
+                  <span className="book-card__swap-label whitespace-nowrap">Add to cart</span>
                   <ShoppingCart className="book-card__swap-icon" size={17} />
                 </button>
               </div>

@@ -3,21 +3,18 @@
 import { useEffect } from "react";
 import { useStore } from "../../contexts/StoreContext";
 
+// Same palette as the screenshot: bright pieces plus a few pale ones
 const COLORS = [
-  // light shades
-  "#bcd4ff", // pale blue
-  "#ffc2cb", // pale rose
-  "#fff2a8", // pale yellow
-  "#cdeeb3", // pale green
-  "#d9ccff", // pale purple
-  // deeper shades
-  "#5b8def", // medium blue
-  "#f0607a", // coral red
-  "#f5c518", // golden yellow
-  "#4fae7a", // green
-  "#8b6cf0", // violet
-  "#ff8fb8", // pink
-  "#ff9a3d", // orange
+  "#2f6bff", // blue
+  "#e8203a", // red
+  "#ffd400", // yellow
+  "#6fd05a", // green
+  "#7c4dff", // purple
+  "#ff8ac0", // pink
+  "#ff8a1f", // orange
+  "#8fd3f4", // light blue
+  "#b7a6ff", // soft purple
+  "#ffc2cb", // soft pink
 ];
 
 // Seeded generator: varied looking, but identical on every render
@@ -29,26 +26,26 @@ function seeded(seed: number) {
   };
 }
 
-const rand = seeded(7);
+const rand = seeded(23);
 
-const RAIN_SPREAD_MS = 1200; // how long new pieces keep starting to fall
+const SPREAD_MS = 6000; // pieces start falling gradually over 6 seconds
 
-const confetti = Array.from({ length: 360 }, (_, i) => {
-  const isSquare = rand() > 0.55;
-  const w = 12 + Math.round(rand() * 14); // 12-26px
-  const h = isSquare ? w : 9 + Math.round(rand() * 10); // 9-19px
+const pieces = Array.from({ length: 440 }, (_, i) => {
+  const isSquare = rand() > 0.5;
+  const w = 12 + Math.round(rand() * 12); // 12-24px
+  const h = isSquare ? w : 9 + Math.round(rand() * 9); // 9-18px
   const dir = rand() > 0.5 ? 1 : -1;
   return {
     id: i,
-    left: `${(rand() * 104 - 2).toFixed(2)}%`,
-    delay: `${Math.round(rand() * RAIN_SPREAD_MS)}ms`,
-    duration: `${1300 + Math.round(rand() * 1000)}ms`,
-    // small, consistent slant like wind-blown rain
-    drift: `${(3 + rand() * 4).toFixed(1)}vw`,
-    flutter: `${Math.round(4 + rand() * 10)}px`,
-    rx: `${dir * Math.round(360 + rand() * 540)}deg`,
-    ry: `${-dir * Math.round(180 + rand() * 360)}deg`,
-    rz: `${dir * Math.round(120 + rand() * 360)}deg`,
+    left: `${(rand() * 100).toFixed(2)}%`,
+    delay: `${Math.round(rand() * SPREAD_MS)}ms`,
+    fall: `${2200 + Math.round(rand() * 1400)}ms`, // 2.2-3.6s per piece (fast)
+    sway: `${Math.round(12 + rand() * 30)}px`,
+    swayDur: `${700 + Math.round(rand() * 700)}ms`,
+    tilt: `${dir * Math.round(30 + rand() * 60)}deg`,
+    flipX: `${Math.round(60 + rand() * 160)}deg`,
+    flipY: `${Math.round(60 + rand() * 160)}deg`,
+    turnDur: `${600 + Math.round(rand() * 800)}ms`,
     width: w,
     height: h,
     color: COLORS[Math.floor(rand() * COLORS.length)],
@@ -60,7 +57,8 @@ export function CartCelebration() {
 
   useEffect(() => {
     if (!cartCelebration) return;
-    const timer = window.setTimeout(dismissCartCelebration, 4800);
+    // last piece starts at 3.5s and takes up to 11s to fall
+    const timer = window.setTimeout(dismissCartCelebration, 10000);
     return () => window.clearTimeout(timer);
   }, [cartCelebration, dismissCartCelebration]);
 
@@ -75,54 +73,60 @@ export function CartCelebration() {
       <span className="sr-only">Added to cart: {cartCelebration.title}</span>
 
       <style>{`
-        @keyframes cc-rain {
-          0%   { transform: translate3d(0, -10vh, 0); opacity: 1; }
-          25%  { transform: translate3d(calc(var(--drift) * 0.25 + var(--flutter)), 27vh, 0); }
-          50%  { transform: translate3d(calc(var(--drift) * 0.5 - var(--flutter)), 54vh, 0); }
-          75%  { transform: translate3d(calc(var(--drift) * 0.75 + var(--flutter)), 81vh, 0); opacity: 1; }
-          100% { transform: translate3d(var(--drift), 112vh, 0); opacity: 0; }
+        @keyframes cf-fall {
+          0%   { transform: translate3d(0, -12vh, 0); opacity: 0; }
+          5%   { opacity: 1; }
+          93%  { opacity: 1; }
+          100% { transform: translate3d(0, 112vh, 0); opacity: 0; }
         }
-        @keyframes cc-tumble {
-          0%   { transform: perspective(500px) rotateX(0) rotateY(0) rotateZ(0); }
-          100% { transform: perspective(500px) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz)); }
+        @keyframes cf-sway {
+          0%   { transform: translateX(calc(var(--sway) * -1)); }
+          100% { transform: translateX(var(--sway)); }
+        }
+        @keyframes cf-turn {
+          0%   { transform: perspective(500px) rotateZ(calc(var(--tilt) * -1)) rotateX(0deg) rotateY(0deg); }
+          100% { transform: perspective(500px) rotateZ(var(--tilt)) rotateX(var(--flipX)) rotateY(var(--flipY)); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .cc-piece { display: none !important; }
+          .cf-piece { display: none !important; }
         }
       `}</style>
 
-      {confetti.map((p) => (
-        <span
+      {pieces.map((p) => (
+        <div
           key={p.id}
-          className="cc-piece absolute top-0 block"
+          className="cf-piece absolute top-0"
           style={
             {
               left: p.left,
               opacity: 0,
-              ["--drift" as string]: p.drift,
-              ["--flutter" as string]: p.flutter,
-              animation: `cc-rain ${p.duration} linear ${p.delay} both`,
+              animation: `cf-fall ${p.fall} linear ${p.delay} both`,
             } as React.CSSProperties
           }
         >
-          <span
-            className="block"
+          <div
             style={
               {
-                width: p.width,
-                height: p.height,
-                backgroundColor: p.color,
-                borderRadius: 2,
-                // faint edge so pale pieces stay visible on light backgrounds
-                boxShadow: "0 0 0 1px rgba(0,0,0,0.05), 0 2px 6px rgba(0,0,0,0.10)",
-                ["--rx" as string]: p.rx,
-                ["--ry" as string]: p.ry,
-                ["--rz" as string]: p.rz,
-                animation: `cc-tumble ${p.duration} linear ${p.delay} both`,
+                ["--sway" as string]: p.sway,
+                animation: `cf-sway ${p.swayDur} ease-in-out ${p.delay} infinite alternate both`,
               } as React.CSSProperties
             }
-          />
-        </span>
+          >
+            <div
+              style={
+                {
+                  width: p.width,
+                  height: p.height,
+                  backgroundColor: p.color,
+                  ["--tilt" as string]: p.tilt,
+                  ["--flipX" as string]: p.flipX,
+                  ["--flipY" as string]: p.flipY,
+                  animation: `cf-turn ${p.turnDur} ease-in-out ${p.delay} infinite alternate both`,
+                } as React.CSSProperties
+              }
+            />
+          </div>
+        </div>
       ))}
     </div>
   );
