@@ -4,8 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
 import {
-  Banknote, Building2, Check, ChevronLeft, CreditCard, Gift, MapPin, Phone, Plus,
-  LogIn, ShieldCheck, ShoppingCart, Smartphone, Tag, UserRound, Wallet,
+  ArrowRight, Banknote, Building2, Check, ChevronLeft, CreditCard, Gift, MapPin, Phone, Plus,
+  LogIn, ShieldCheck, ShoppingCart, Smartphone, Sparkles, Tag, Ticket, UserRound, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -358,7 +358,6 @@ export default function CheckoutPage() {
               )}
               {addrChoice === NEW && (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <Field label="Full name" id="co-name" icon={UserRound}><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
                   <div className="sm:col-span-2">
                     <Field label="Phone number" id="co-phone" icon={Phone}>
                       <OtpVerifier
@@ -369,6 +368,9 @@ export default function CheckoutPage() {
                         onPhoneChange={(phone) => set("phone", phone)}
                       />
                     </Field>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Field label="Full name" id="co-name" icon={UserRound}><Input id="co-name" value={form.fullName} onChange={(e) => set("fullName", e.target.value)} required autoComplete="name" /></Field>
                   </div>
                   <Field label="District" id="co-district" icon={MapPin}>
                     <Select value={form.district} onValueChange={(v) => set("district", v)}>
@@ -526,7 +528,7 @@ export default function CheckoutPage() {
 
         <div className="lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-lg border border-border bg-card p-5">
-            <h2 className="font-display text-xl font-semibold">Your order</h2>
+            <h2 className="font-display text-xl font-semibold">Your order summary</h2>
             {resolving && lines.length === 0 ? <PanelSkeleton rows={2} className="mt-4" /> : (
               <ul className="mt-4 max-h-64 space-y-3 overflow-y-auto">
                 {lines.map(({ item, book }) => (
@@ -572,6 +574,14 @@ export default function CheckoutPage() {
             )}
 
             <div className="mt-4 border-t border-border pt-4">
+              <label htmlFor="co-coupon" className="coupon-label mb-2 flex items-center gap-2 text-sm font-semibold">
+                <span className="coupon-icon" aria-hidden="true">
+                  <Ticket size={16} className="coupon-ticket" />
+                  <Sparkles size={10} className="coupon-spark coupon-spark-1" />
+                  <Sparkles size={8} className="coupon-spark coupon-spark-2" />
+                </span>
+                Have a coupon code?
+              </label>
               {applied ? (
                 <div className="flex items-center justify-between rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-sm">
                   <span className="flex items-center gap-2 text-accent"><Tag size={14} /> {applied.code}</span>
@@ -579,7 +589,7 @@ export default function CheckoutPage() {
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <Input placeholder="Coupon code" aria-label="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); validateCoupon(couponInput); } }} />
+                  <Input id="co-coupon" placeholder="Coupon code" aria-label="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); validateCoupon(couponInput); } }} />
                   <Button type="button" variant="outline" disabled={checking} onClick={() => validateCoupon(couponInput)}>{checking ? "…" : "Apply"}</Button>
                 </div>
               )}
@@ -589,19 +599,35 @@ export default function CheckoutPage() {
               <Row label="Subtotal" value={formatTk(subtotal)} />
               {applied && <Row label={`Coupon (${applied.code})`} value={`- ${formatTk(couponDiscount)}`} tone="primary" />}
               {rewardPointsRedeemed > 0 && <Row label={`Reward points (${rewardPointsRedeemed})`} value={`- ${formatTk(rewardPointsRedeemed)}`} tone="primary" />}
-              <Row label={`Delivery (${address.district})`} value={shipping === 0 ? "Free" : formatTk(shipping)} />
-              <div className="border-t border-border pt-3"><Row label="Total" value={formatTk(total)} bold /></div>
+              <Row label={`Delivery and Website Service Charge (${address.district})`} value={shipping === 0 ? "Free" : formatTk(shipping)} />
+              <Row label="Total" value={formatTk(total)} />
             </dl>
+            <p className="mt-3 text-center text-xs font-medium text-accent">You are saving {formatTk(savings)}</p>
+            <div className="payable-card mt-3 flex items-center justify-between rounded-lg border-2 border-primary bg-primary/5 px-3 py-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total payable</span>
+              <span className="font-display text-xl font-bold tabular-nums text-primary">{formatTk(total)}</span>
+            </div>
 
             {!phoneVerified && (
               <p className="mt-4 text-center text-sm text-destructive">Please verify your mobile number first</p>
             )}
             {step === 2 && user ? (
-              <Button type="submit" size="lg" className="mt-5 w-full" disabled={placing || resolving || !phoneVerified}>{placing ? "অর্ডার করা হচ্ছে…" : `অর্ডার নিশ্চিত করুন · ${formatTk(total)}`}</Button>
+              <Button type="submit" size="lg" className="cta-pulse mt-5 w-full gap-2" disabled={placing || resolving || !phoneVerified}>
+                {placing ? "অর্ডার করা হচ্ছে…" : (
+                  <>
+                    <ShoppingCart size={18} className="cta-icon" />
+                    অর্ডার নিশ্চিত করুন · {formatTk(total)}
+                    <ArrowRight size={18} className="cta-arrow" />
+                  </>
+                )}
+              </Button>
             ) : step < 2 ? (
-              <Button type="button" size="lg" className="mt-5 w-full" onClick={next}>অর্ডার নিশ্চিত করুন · {formatTk(total)}</Button>
+              <Button type="button" size="lg" className="cta-pulse mt-5 w-full gap-2" onClick={next}>
+                <ShoppingCart size={18} className="cta-icon" />
+                অর্ডার নিশ্চিত করুন · {formatTk(total)}
+                <ArrowRight size={18} className="cta-arrow" />
+              </Button>
             ) : <p className="mt-5 text-center text-sm text-muted-foreground">Sign in to continue and place your order.</p>}
-            <p className="mt-3 text-center text-xs font-medium text-accent">You are saving {formatTk(savings)}</p>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck size={13} className="text-accent" /> Your details are sent securely</p>
           </div>
         </div>

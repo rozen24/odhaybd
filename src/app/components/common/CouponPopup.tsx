@@ -39,7 +39,7 @@ export function CouponPopup() {
   return (
     <>
       {/* Assuming you have a state to hide the tab when closed, e.g. isDismissed */}
-      <div className="fixed left-0 top-[55%] z-40 -translate-y-1/2">
+      <div className="fixed left-0 top-[50%] z-40 -translate-y-1/2">
         <div className="flex flex-col gap-3">
           {visibleCoupons.map((coupon) => (
             <div key={coupon.code} className="relative flex items-center">
@@ -47,7 +47,7 @@ export function CouponPopup() {
               <button
                 type="button"
                 onClick={() => setSelected(coupon)}
-                className="flex items-center justify-center rounded-r-md bg-[#8B0D1D] px-2.5 py-5 text-sm font-semibold tracking-wide text-white shadow-md transition hover:bg-[#700a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="flex items-center justify-center rounded-r-md bg-[#8B0D1D] px-2.5 py-5 text-md font-semibold tracking-wide text-white shadow-md transition hover:bg-[#700a17] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 <span className="[writing-mode:vertical-rl]">
                   {coupon.displayText}
