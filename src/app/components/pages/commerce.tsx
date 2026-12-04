@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "@/lib/navigation";
-import { GitCompare, Heart, ShieldCheck, ShoppingCart, Tag, Trash2, Truck, X } from "lucide-react";
+import { ArrowRight, GitCompare, Heart, ShieldCheck, ShoppingCart, Sparkles, Tag, Ticket, Trash2, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "../../contexts/StoreContext";
 import { useCatalog } from "../../contexts/CatalogContext";
@@ -25,7 +25,7 @@ export const COUPON_KEY = "bp.coupon";
 const variantOf = (b: Book, variantId?: string) => b.variants?.find((variant) => variant.id === variantId) ?? b.variants?.[0];
 const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashPrice ?? variantOf(b, variantId)?.price ?? b.flashSale?.price ?? b.price;
 
-  export function CartPage() {
+export function CartPage() {
   const { cart, bookCache, setQty, removeFromCart, toggleWishlist, inWishlist } = useStore();
   const { authorById } = useCatalog();
   const settings = useStoreSettings();
@@ -40,13 +40,12 @@ const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashP
 
   const lines = cart.map((c) => ({ item: c, book: bookCache[c.bookId] })).filter((l): l is { item: typeof l.item; book: Book } => !!l.book);
   const resolving = cart.length > 0 && lines.length < cart.length;
-  const subtotal = lines.reduce((s, l) => s + priceOf(l.book) * l.item.qty, 0);
+  const subtotal = lines.reduce((s, l) => s + priceOf(l.book, l.item.variantId) * l.item.qty, 0);
   const savings = lines.reduce((s, l) => s + Math.max(0, (variantOf(l.book, l.item.variantId)?.oldPrice || l.book.oldPrice) - priceOf(l.book, l.item.variantId)) * l.item.qty, 0);
   const shipping = subtotal === 0 ? 0 : settings.freeShippingThreshold > 0 && subtotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
   const discount = applied?.discount ?? 0;
   const total = Math.max(0, subtotal - discount) + shipping;
   const toFree = Math.max(0, settings.freeShippingThreshold - subtotal);
-  
 
   const applyCoupon = async () => {
     if (!coupon.trim()) return;
@@ -129,27 +128,50 @@ const priceOf = (b: Book, variantId?: string) => variantOf(b, variantId)?.flashP
 
         <div className="lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-lg border border-border bg-card p-5">
-            <h2 className="font-display text-xl font-semibold">Order summary</h2>
-            {applied ? (
-              <div className="mt-4 flex items-center justify-between rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-sm">
-                <span className="flex items-center gap-2 text-accent"><Tag size={14} /> {applied.code} applied</span>
-                <button onClick={removeCoupon} className="text-xs text-muted-foreground hover:text-foreground">Remove</button>
-              </div>
-            ) : (
-              <div className="mt-4 flex gap-2">
-                <Input placeholder="Coupon code" value={coupon} onChange={(e) => setCoupon(e.target.value)} aria-label="Coupon code" onKeyDown={(e) => { if (e.key === "Enter") applyCoupon(); }} />
-                <Button variant="outline" onClick={applyCoupon} disabled={checking}>{checking ? "…" : "Apply"}</Button>
-              </div>
-            )}
-            <dl className="mt-5 space-y-2 text-sm">
+            <h2 className="font-display text-xl font-semibold">Your order summary</h2>
+
+            <div className="mt-4 border-t border-border pt-4">
+              <label htmlFor="cart-coupon" className="coupon-label mb-2 flex items-center gap-2 text-sm font-semibold">
+                <span className="coupon-icon" aria-hidden="true">
+                  <Ticket size={16} className="coupon-ticket" />
+                  <Sparkles size={10} className="coupon-spark coupon-spark-1" />
+                  <Sparkles size={8} className="coupon-spark coupon-spark-2" />
+                </span>
+                Have a coupon code?
+              </label>
+              {applied ? (
+                <div className="flex items-center justify-between rounded-md border border-accent/30 bg-accent/5 px-3 py-2 text-sm">
+                  <span className="flex items-center gap-2 text-accent"><Tag size={14} /> {applied.code} applied</span>
+                  <button type="button" onClick={removeCoupon} className="text-xs text-muted-foreground hover:text-foreground">Remove</button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Input id="cart-coupon" placeholder="Coupon code" value={coupon} onChange={(e) => setCoupon(e.target.value)} aria-label="Coupon code" onKeyDown={(e) => { if (e.key === "Enter") applyCoupon(); }} />
+                  <Button type="button" variant="outline" onClick={applyCoupon} disabled={checking}>{checking ? "…" : "Apply"}</Button>
+                </div>
+              )}
+            </div>
+
+            <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
               <Row label="Subtotal" value={formatTk(subtotal)} />
               {savings > 0 && <Row label="You save" value={formatTk(savings)} tone="accent" />}
               {applied && <Row label={`Coupon (${applied.code})`} value={`- ${formatTk(discount)}`} tone="primary" />}
-              <Row label="Delivery" value={shipping === 0 ? "Free" : formatTk(shipping)} />
-              <div className="border-t border-border pt-3"><Row label="Total" value={formatTk(total)} bold /></div>
+              <Row label="Delivery and Website Service Charge" value={shipping === 0 ? "Free" : formatTk(shipping)} />
+              <Row label="Total" value={formatTk(total)} />
             </dl>
-            <p className="mt-1 text-[11px] text-muted-foreground">Final delivery fee is confirmed at checkout based on your district.</p>
-            <Button size="lg" className="mt-5 w-full" disabled={lines.length === 0} onClick={() => navigate("/checkout")}>Proceed to checkout</Button>
+
+            <div className="payable-card mt-3 flex items-center justify-between rounded-lg border-2 border-primary bg-primary/5 px-3 py-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total payable</span>
+              <span className="font-display text-xl font-bold tabular-nums text-primary">{formatTk(total)}</span>
+            </div>
+
+            <p className="mt-3 text-[11px] text-muted-foreground">Final delivery fee is confirmed at checkout based on your district.</p>
+            <Button size="lg" className="cta-pulse mt-4 w-full gap-2" disabled={lines.length === 0} onClick={() => navigate("/checkout")}>
+              <ShoppingCart size={18} className="cta-icon" />
+              Proceed to checkout
+              <ArrowRight size={18} className="cta-arrow" />
+            </Button>
+            {savings + discount > 0 && <p className="mt-3 text-center text-xs font-medium text-accent">You are saving {formatTk(savings + discount)}</p>}
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck size={13} className="text-accent" /> Secure checkout</p>
           </div>
         </div>
