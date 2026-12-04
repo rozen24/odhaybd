@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Maximize2 } from "lucide-react";
 import { BookCover } from "../common/BookCover";
 import { Button } from "../ui/button";
 import { cn } from "../ui/utils";
 
 const PANE_SIZE = 450; // px, the preview pane is square
-const LENS_FRACTION = 0.5; // lens width as a fraction of the image width (0.5 => 2x zoom of the pane)
+const PANE_GAP = 32; // px gap between the image and the pane
+const LENS_FRACTION = 0.5; // lens width as a fraction of the image width
 
 export function ProductImageZoom({
   title,
@@ -23,14 +25,13 @@ export function ProductImageZoom({
   const [hovering, setHovering] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [lens, setLens] = useState({ left: 0, top: 0 });
+  const [pane, setPane] = useState({ left: 0, top: 0 }); // viewport coordinates
 
   useEffect(() => {
     setHovering(false);
   }, [coverUrl, title]);
 
-  // lens is square: its side is a fraction of the image width (never taller than the image)
   const lensSize = Math.min(box.w * LENS_FRACTION, box.h);
-  // how much the image is magnified inside the pane
   const k = lensSize > 0 ? PANE_SIZE / lensSize : 1;
 
   const track = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -39,14 +40,20 @@ export function ProductImageZoom({
     const size = Math.min(bounds.width * LENS_FRACTION, bounds.height);
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
+
     setBox({ w: bounds.width, h: bounds.height });
     setLens({
       left: Math.min(Math.max(x - size / 2, 0), bounds.width - size),
       top: Math.min(Math.max(y - size / 2, 0), bounds.height - size),
     });
+    setPane({
+      left: Math.min(bounds.right + PANE_GAP, window.innerWidth - PANE_SIZE - 16),
+      top: Math.min(Math.max(bounds.top, 8), window.innerHeight - PANE_SIZE - 8),
+    });
   };
 
   const canZoom = Boolean(coverUrl);
+  const showZoom = canZoom && hovering && lensSize > 0;
 
   return (
     <div className={cn("relative", className)}>
@@ -65,7 +72,7 @@ export function ProductImageZoom({
         <BookCover title={title} author={author} coverUrl={coverUrl} className="h-full w-full object-cover" />
 
         {/* Lens */}
-        {canZoom && hovering && lensSize > 0 && (
+        {showZoom && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute border border-white/60 bg-neutral-500/40"
@@ -80,27 +87,32 @@ export function ProductImageZoom({
           aria-label="Open image fullscreen"
           title="Open image fullscreen"
           onClick={onOpenFullscreen}
+          onPointerEnter={(event) => event.stopPropagation()}
           className="absolute bottom-3 right-3 z-10 rounded-full bg-background/90 shadow-md backdrop-blur hover:bg-background"
         >
           <Maximize2 />
         </Button>
       </div>
 
-      {/* Magnified preview pane (desktop only) */}
-      {canZoom && hovering && lensSize > 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-full top-0 z-50 ml-8 hidden border bg-background shadow-xl lg:block"
-          style={{
-            width: PANE_SIZE,
-            height: PANE_SIZE,
-            backgroundImage: `url("${coverUrl}")`,
-            backgroundRepeat: "no-repeat",
-            backgroundSize: `${box.w * k}px ${box.h * k}px`,
-            backgroundPosition: `${-lens.left * k}px ${-lens.top * k}px`,
-          }}
-        />
-      )}
+      {/* Magnified preview pane: portaled to <body> so nothing can paint over it */}
+      {showZoom &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed z-[9999] hidden border bg-background shadow-xl lg:block"
+            style={{
+              left: pane.left,
+              top: pane.top,
+              width: PANE_SIZE,
+              height: PANE_SIZE,
+              backgroundImage: `url("${coverUrl}")`,
+              backgroundRepeat: "no-repeat",
+              backgroundSize: `${box.w * k}px ${box.h * k}px`,
+              backgroundPosition: `${-lens.left * k}px ${-lens.top * k}px`,
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

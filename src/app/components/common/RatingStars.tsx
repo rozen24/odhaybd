@@ -18,7 +18,7 @@ export function RatingStars({
         {[0, 1, 2, 3, 4].map((i) => {
           const fill = Math.max(0, Math.min(1, value - i));
           return (
-            <span key={i} className="relative isolate inline-block" style={{ width: size, height: size }}>
+            <span key={i} className="relative z-1 isolate inline-block" style={{ width: size, height: size }}>
               <Star size={size} className="absolute inset-0 text-muted-foreground/40" style={{ zIndex: -999 }} />
               <span className="absolute left-0 top-0 overflow-hidden" style={{ width: `${fill * 100}%`, height: size }}>
                 <Star size={size} className="text-accent" fill="currentColor" />
